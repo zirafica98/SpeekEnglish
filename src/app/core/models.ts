@@ -1,5 +1,7 @@
 export type Gender = 'female' | 'male';
-export type Level = 'A2' | 'B1' | 'B2';
+export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+export const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
+export const LEVEL_NAMES: Record<Level, string> = { A1: 'A1 – početni', A2: 'A2 – osnovni', B1: 'B1 – srednji', B2: 'B2 – viši srednji', C1: 'C1 – napredni' };
 export type ExplainLang = 'sr' | 'en';
 
 export interface PersonaLook {

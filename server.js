@@ -35,7 +35,7 @@ function serveStatic(req, res) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Angular app is not built yet. Run: npm start');
     }
-    const immutable = /-[A-Z0-9]{8}\.(js|css)$/.test(file);
+    const immutable = /-[A-Za-z0-9_]{8}\.(js|css)$/.test(file);
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' });
     res.end(data);
   });
@@ -49,6 +49,7 @@ const server = http.createServer(async (req, res) => {
     const r = await handle(route, {
       method: req.method,
       groqKey: req.headers['x-groq-key'],
+      authorization: req.headers['authorization'] || '',
       contentType: req.headers['content-type'] || '',
       body: () => readBody(req),
     }).catch(e => ({ status: e.status || 500, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: e.message }) }));

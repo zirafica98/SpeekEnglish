@@ -1,17 +1,21 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { DURATIONS, PERSONAS, TOPICS } from '../../data/topics';
 import { AiService } from '../../core/ai.service';
 import { StorageService, dayKey } from '../../core/storage.service';
 import { ToastService } from '../../core/toast.service';
 import { VoiceService } from '../../core/voice.service';
-import { Settings, Topic } from '../../core/models';
+import { LEVELS, LEVEL_NAMES, Level, Settings, Topic } from '../../core/models';
+import { AuthService } from '../../core/auth.service';
+import { InstallService } from '../../core/install.service';
+import { suggestLevel } from '../../core/level-suggest';
+import { KeySetupComponent } from '../../shared/key-setup.component';
 
 @Component({
   selector: 'app-home',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink, KeySetupComponent],
   templateUrl: './home.html',
 })
 export class HomePage {
@@ -20,6 +24,15 @@ export class HomePage {
   private voice = inject(VoiceService);
   private toast = inject(ToastService);
   protected store = inject(StorageService);
+  protected auth = inject(AuthService);
+  protected install = inject(InstallService);
+  protected readonly levels = LEVELS;
+  protected readonly levelNames = LEVEL_NAMES;
+  protected initial = computed(() => (this.s().name || this.auth.user()?.email || '?').trim()[0]?.toUpperCase());
+  protected suggestion = computed(() => {
+    if (!this.store.synced()) return null;
+    return suggestLevel(this.store.history(), this.s().level, this.auth.profile()?.level_suggestion_dismissed_at);
+  });
 
   protected readonly topics = TOPICS;
   protected readonly personas = Object.values(PERSONAS);
@@ -32,8 +45,6 @@ export class HomePage {
   protected coachFree = signal('');
   protected readonly coachDurations = [15, 30, 45, 60, 0];
   protected banner = signal<{ kind: 'warn' | 'info' | 'down'; } | null>(null);
-  protected keyInput = signal('');
-  protected keyChecking = signal(false);
   protected keySource = signal<string>('');
   protected maskedKey = computed(() => { const k = this.store.groqKey(); return k ? `${k.slice(0, 7)}…${k.slice(-4)}` : ''; });
 
@@ -45,7 +56,9 @@ export class HomePage {
   protected srVoices = signal<SpeechSynthesisVoice[]>([]);
 
   constructor() {
-    this.checkServer();
+    // Re-check whenever the key changes (e.g. it arrives from the cloud after login).
+    effect(() => { this.store.groqKey(); untracked(() => this.checkServer()); });
+    if (!/Chrome|Edg|CriOS|EdgiOS/.test(navigator.userAgent)) this.toast.info('Savet: za najbolje glasove i mikrofon koristi Google Chrome ili Edge.', 6000);
     this.voice.ready.then(() => this.srVoices.set(this.voice.serbianVoices()));
   }
 
@@ -89,29 +102,21 @@ export class HomePage {
     else this.toast.info(`Glas: ${v.name}`, 2500);
   }
 
-  async saveKey(): Promise<void> {
-    const key = this.keyInput().trim();
-    if (!/^gsk_/.test(key)) { this.toast.show('Groq ključ počinje sa „gsk_”. Kopiraj ceo ključ sa console.groq.com/keys.'); return; }
-    this.keyChecking.set(true);
-    try {
-      await this.ai.status(key); // validates the key with Groq
-      this.store.groqKey.set(key);
-      this.keyInput.set('');
-      this.toast.info('✅ Ključ radi i sačuvan je u ovom pregledaču.', 3500);
-      await this.checkServer();
-    } catch (e) {
-      this.toast.error(e);
-    } finally {
-      this.keyChecking.set(false);
-    }
-  }
-
-  removeKey(): void {
-    this.store.groqKey.set('');
+  async removeKey(): Promise<void> {
+    try { await this.store.removeGroqKey(); } catch (e) { this.toast.error(e); }
     this.checkServer();
   }
 
-  private async checkServer(): Promise<void> {
+  async acceptSuggestion(level: Level): Promise<void> {
+    await this.store.setLevel(level, 'auto').catch(e => this.toast.error(e));
+    this.toast.info(`Nivo je sada ${level}. Razgovori će biti prilagođeni.`);
+  }
+
+  dismissSuggestion(): void {
+    this.auth.updateProfile({ level_suggestion_dismissed_at: new Date().toISOString() }).catch(e => this.toast.error(e));
+  }
+
+  protected async checkServer(): Promise<void> {
     try {
       const st = await this.ai.status();
       this.keySource.set(st.keySource);
@@ -120,6 +125,5 @@ export class HomePage {
       if ((e as { status?: number }).status === 401) { this.keySource.set('invalid'); this.banner.set({ kind: 'warn' }); this.toast.error(e); }
       else this.banner.set({ kind: 'down' });
     }
-    if (!/Chrome|Edg/.test(navigator.userAgent)) this.toast.info('Savet: za najbolje glasove i mikrofon koristi Google Chrome.', 6000);
   }
 }

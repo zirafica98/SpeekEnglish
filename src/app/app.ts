@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { InstallService } from './core/install.service';
 import { ToastService } from './core/toast.service';
 
 @Component({
@@ -14,4 +15,5 @@ import { ToastService } from './core/toast.service';
 })
 export class App {
   protected readonly toast = inject(ToastService);
+  private readonly install = inject(InstallService); // listens for the PWA install prompt from the start
 }

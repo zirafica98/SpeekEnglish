@@ -1,0 +1,154 @@
+<div class="page narrow level-test">
+  <div class="lt-head">
+    <div class="brand"><span class="logo">🎙️</span> Test nivoa</div>
+    @if (retake()) { <button class="link-btn" (click)="cancel()">Odustani</button> }
+  </div>
+  <div class="progress-bar"><div [style.width.%]="progressPct()"></div></div>
+
+  @switch (step()) {
+    @case ('intro') {
+      <div class="card lt-card">
+        <h2>👋 Hajde da vidimo koliko znaš</h2>
+        <p>Test traje <b>6–8 minuta</b> i ima dva dela:</p>
+        <ol>
+          <li><b>Kviz</b> – {{ quizLength }} kratkih pitanja iz gramatike i reči. Pitanja se prilagođavaju tvojim odgovorima.</li>
+          <li><b>Govorni deo</b> – odgovoriš naglas na 4 pitanja (oko pola minuta do minut svako). AI oceni tvoj govor po CEFR skali.</li>
+        </ol>
+        <p class="muted">Na osnovu rezultata aplikacija prilagođava težinu razgovora. Nivo uvek možeš ručno da promeniš.</p>
+        <div class="row-btns">
+          <button class="btn primary" (click)="step.set('self')">Počni test ▶</button>
+          <button class="btn ghost" (click)="step.set('manual')">Preskoči – izabraću nivo sam</button>
+        </div>
+      </div>
+    }
+
+    @case ('manual') {
+      <div class="card lt-card">
+        <h2>Izaberi svoj nivo</h2>
+        <div class="choice-list">
+          @for (s of selfLevels; track s.level) {
+            <button class="choice" [class.sel]="manualLevel() === s.level" (click)="manualLevel.set(s.level)">
+              <b>{{ levelNames[s.level] }}</b><span>{{ s.text }}</span>
+            </button>
+          }
+        </div>
+        <div class="row-btns">
+          <button class="btn primary" [disabled]="saving()" (click)="saveManual()">Sačuvaj i kreni</button>
+          <button class="btn ghost" (click)="step.set('intro')">← Ipak radim test</button>
+        </div>
+      </div>
+    }
+
+    @case ('self') {
+      <div class="card lt-card">
+        <h2>Kako bi opisao/la svoj engleski?</h2>
+        <p class="muted">Ovo samo određuje od kog pitanja kviz počinje.</p>
+        <div class="choice-list">
+          @for (s of selfLevels; track s.level) {
+            <button class="choice" [class.sel]="selfLevel() === s.level" (click)="selfLevel.set(s.level)">
+              <b>{{ s.level }}</b><span>{{ s.text }}</span>
+            </button>
+          }
+        </div>
+        <button class="btn primary" (click)="startQuiz()">Dalje – kviz ▶</button>
+      </div>
+    }
+
+    @case ('quiz') {
+      @if (question(); as q) {
+        <div class="card lt-card">
+          <div class="muted small-note">Pitanje {{ answers().length + 1 }} / {{ quizLength }} · {{ q.skill === 'grammar' ? 'gramatika' : 'reči' }}</div>
+          <h2 class="quiz-q">{{ q.prompt }}</h2>
+          <div class="quiz-options">
+            @for (o of q.options; track $index) {
+              <button class="choice" [class.sel]="picked() === $index" [disabled]="picked() !== null" (click)="answer($index)">{{ o }}</button>
+            }
+          </div>
+          <p class="muted small-note">Ne znaš? Izaberi ono što ti zvuči najbolje – i to je deo testa.</p>
+        </div>
+      }
+    }
+
+    @case ('key') {
+      <div class="card lt-card">
+        <h2>✅ Kviz je gotov! Još samo govorni deo</h2>
+        <p>Za prepoznavanje i ocenu govora treba ti besplatan Groq ključ (jednom, traje minut).</p>
+      </div>
+      <app-key-setup (saved)="step.set('speak')" />
+      <button class="btn ghost" (click)="skipSpeaking()">Preskoči govorni deo (manje precizan rezultat)</button>
+    }
+
+    @case ('speak') {
+      <div class="card lt-card">
+        <div class="muted small-note">Govorni zadatak {{ task() + 1 }} / {{ tasks.length }}</div>
+        <h2 class="quiz-q">{{ tasks[task()].en }}</h2>
+        <p class="muted">🇷🇸 {{ tasks[task()].sr }} <button class="link-btn" (click)="listenTask()">🔊 Poslušaj pitanje</button></p>
+
+        @if (!micFailed()) {
+          <div class="lt-mic">
+            <button class="lt-mic-btn" [class.rec]="recording()" [disabled]="transcribing()" (click)="toggleRecord()" [attr.aria-label]="recording() ? 'Zaustavi snimanje' : 'Snimaj odgovor'">
+              {{ recording() ? '⏹' : '🎤' }}
+            </button>
+            <div class="lt-mic-text">
+              @if (recording()) { <b>Slušam…</b> pričaj slobodno, pa klikni ⏹ (ili samo ućuti par sekundi). <div class="meter"><div [style.width.%]="micLevel() * 100"></div></div> }
+              @else if (transcribing()) { Prepoznajem govor… }
+              @else if (current()) { Snimljeno. Možeš da snimiš ponovo ili da ideš dalje. }
+              @else { Klikni 🎤 i odgovori naglas, na engleskom. Nema tačnog odgovora – pričaj koliko možeš. }
+            </div>
+          </div>
+          @if (current(); as c) {
+            <div class="lt-heard"><span class="muted">Čuo sam:</span> {{ c.text || '(ništa nije prepoznato)' }}</div>
+          }
+        } @else {
+          <textarea rows="4" placeholder="Otkucaj odgovor na engleskom…" [ngModel]="typed()" (ngModelChange)="typed.set($event)"></textarea>
+        }
+
+        <div class="row-btns">
+          <button class="btn primary" [disabled]="recording() || transcribing()" (click)="nextTask()">
+            {{ task() < tasks.length - 1 ? 'Sledeće pitanje ▶' : 'Završi test ▶' }}
+          </button>
+          @if (!current() && !typed()) { <span class="muted small-note">Ako ne znaš, klikni dalje – i to je deo procene.</span> }
+        </div>
+      </div>
+    }
+
+    @case ('eval') {
+      <div class="card lt-card center">
+        <div class="spinner"></div>
+        <h2>Ocenjujem tvoj govor…</h2>
+        <p class="muted">Gledam raspon reči, gramatiku, tečnost i povezivanje rečenica.</p>
+      </div>
+    }
+
+    @case ('result') {
+      @if (result(); as r) {
+        <div class="card lt-card result">
+          <div class="muted">Tvoj nivo{{ r.tentative ? ' (probni)' : '' }}</div>
+          <div class="level-big">{{ r.final }}</div>
+          <div class="level-name">{{ levelNames[r.final] }}</div>
+          <div class="lt-parts">
+            <div><span class="muted">Kviz</span><b>{{ r.quizLevel }}</b><small>{{ (r.quizScore * 100).toFixed(0) }}% tačno</small></div>
+            <div><span class="muted">Govor</span><b>{{ r.speakingLevel ?? '–' }}</b><small>{{ r.speakingLevel ? 'AI ocena' : 'preskočeno' }}</small></div>
+            <div><span class="muted">Pouzdanost</span><b>{{ (r.confidence * 100).toFixed(0) }}%</b><small>{{ r.confidence >= 0.7 ? 'visoka' : r.confidence >= 0.55 ? 'srednja' : 'niska' }}</small></div>
+          </div>
+          @if (assessment(); as a) {
+            <p>{{ a.summarySr }}</p>
+            <div class="lt-crit">
+              @for (c of [['Raspon reči', a.range], ['Gramatika', a.accuracy], ['Tečnost', a.fluency], ['Povezivanje', a.coherence]]; track c[0]) {
+                <div><span>{{ c[0] }}</span><div class="bar"><div [style.width.%]="(+c[1] / 5) * 100"></div></div></div>
+              }
+            </div>
+            @if (a.strengthsSr?.length) { <h4>💪 Već znaš</h4><ul>@for (s of a.strengthsSr; track $index) { <li>{{ s }}</li> }</ul> }
+            @if (a.weaknessesSr?.length) { <h4>🎯 Na čemu da radiš</h4><ul>@for (s of a.weaknessesSr; track $index) { <li>{{ s }}</li> }</ul> }
+          }
+          @if (r.tentative) {
+            <p class="muted small-note">Rezultat je probni (preskočen govorni deo ili veća razlika između kviza i govora). Aplikacija će ga posle nekoliko sastanaka sama proveriti i predložiti promenu ako treba.</p>
+          }
+          <div class="row-btns">
+            <button class="btn primary" [disabled]="saving()" (click)="saveResult()">Kreni sa vežbanjem ▶</button>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

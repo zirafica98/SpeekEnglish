@@ -14,6 +14,12 @@ const DEFAULT_MODELS = { chat: CHAT_PREFS[0], fallback: FALLBACK_PREFS[0], stt: 
 
 export const MOCK = env('MOCK') === '1';
 
+// Supabase Auth – public values (the same ones the browser uses).
+const SUPABASE_URL = env('SUPABASE_URL') || 'https://ukhgnwnsrbbbhpylpxmz.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = env('SUPABASE_PUBLISHABLE_KEY') || 'sb_publishable_HNeVlR6n4kw556LazlCrvQ_wHjxWskM';
+/** On Vercel every API call needs a logged-in user. Locally it is optional (REQUIRE_AUTH=1 to enforce). */
+const REQUIRE_AUTH = env('REQUIRE_AUTH') ? env('REQUIRE_AUTH') === '1' : !!env('VERCEL');
+
 class HttpError extends Error {
   constructor(status, message, code) { super(message); this.status = status; this.code = code; }
 }
@@ -26,6 +32,57 @@ export function resolveKey(headerKey) {
     return k;
   }
   return String(env('GROQ_API_KEY') || '').trim();
+}
+
+// ---------- login check (Supabase JWT, verified with the project's public JWKS – no secret needed) ----------
+const b64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+let jwks = { keys: [], at: 0 };
+async function jwk(kid) {
+  const find = () => jwks.keys.find(k => k.kid === kid);
+  if (!find() || Date.now() - jwks.at > 3600e3) {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/.well-known/jwks.json`);
+    if (r.ok) jwks = { keys: (await r.json()).keys || [], at: Date.now() };
+  }
+  return find();
+}
+
+/** Returns the user id for a valid access token, else null. */
+export async function verifyUser(authorization) {
+  const token = String(authorization || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return null;
+  try {
+    const [h, p, sig] = token.split('.');
+    const header = JSON.parse(new TextDecoder().decode(b64url(h)));
+    const payload = JSON.parse(new TextDecoder().decode(b64url(p)));
+    if (!payload.sub || payload.aud !== 'authenticated' || payload.iss !== `${SUPABASE_URL}/auth/v1`) return null;
+    if (typeof payload.exp !== 'number' || payload.exp * 1000 < Date.now() - 30e3) return null;
+    if (header.alg === 'ES256' || header.alg === 'RS256') {
+      const key = await jwk(header.kid);
+      if (!key) return null;
+      const algo = header.alg === 'ES256' ? { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+      const ck = await crypto.subtle.importKey('jwk', key, algo, false, ['verify']);
+      const ok = await crypto.subtle.verify(algo, ck, b64url(sig), new TextEncoder().encode(`${h}.${p}`));
+      return ok ? payload.sub : null;
+    }
+    // Legacy HS256 tokens: ask Supabase Auth.
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` } });
+    return r.ok ? (await r.json()).id ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Counts usage for the user (shown in the app). Never fails the request. */
+async function bumpUsage(authorization, { requests = 1, tokens = 0, audio = 0 } = {}) {
+  if (!authorization) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/rpc/bump_usage`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: authorization, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_requests: requests, p_tokens: Math.round(tokens), p_audio: audio }),
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch { /* ignore */ }
 }
 
 // ---------- model selection (cached per key, so new/retired Groq models are handled) ----------
@@ -73,7 +130,7 @@ async function groqChat(key, { messages, json, temperature = 0.7, maxTokens = 40
     if (fb.ok) res = fb; else if (res.status !== 429) res = fb;
   }
   if (!res.ok) throw new HttpError(res.status, res.data?.error?.message || `Groq error ${res.status}`, res.data?.error?.code);
-  return { content: res.data.choices?.[0]?.message?.content ?? '', model: res.model };
+  return { content: res.data.choices?.[0]?.message?.content ?? '', model: res.model, tokens: res.data.usage?.total_tokens ?? 0 };
 }
 
 async function groqTranscribe(key, buf, mime) {
@@ -122,6 +179,7 @@ function mockChat(kind, messages = []) {
       : { ok: true, corrected: said, explanationSr: '', tipSr: '', praiseSr: 'Odlično!' });
   }
   if (kind === 'hint') return JSON.stringify({ suggestions: [{ en: 'I think it is a good idea.', sr: 'Mislim da je to dobra ideja.' }, { en: 'Can you repeat that, please?', sr: 'Možete li to da ponovite, molim vas?' }] });
+  if (kind === 'assess') return JSON.stringify({ range: 3, accuracy: 3, fluency: 2, coherence: 3, level: 'B1', summarySr: 'Možeš da pričaš o svakodnevnim temama i prošlim događajima. Rečenice su ti kratke, ali razumljive.', strengthsSr: ['Dobar osnovni vokabular'], weaknessesSr: ['Prošlo vreme', 'Članovi a/the'] });
   if (kind === 'translate') return 'Odlično, hvala. Možete li mi reći nešto više o tome?';
   if (kind === 'report') return JSON.stringify({ score: 7, level: 'B1', summary: 'Dobar razgovor! Jasno si objasnio svoje ideje, ali pazi na prošlo vreme.', strengths: ['Jasno postavljaš pitanja', 'Dobar tempo govora'], mistakes: [{ original: 'I go to office yesterday', corrected: 'I went to the office yesterday', explanation: 'Prošlo vreme + član "the".' }], betterPhrases: [{ original: 'I want to say that...', better: 'I would like to point out that...' }], vocabulary: [{ word: 'deadline', meaning: 'rok', example: 'The deadline is next Friday.' }], nextTip: 'Sledeći put probaj da koristiš više veznika: because, however, so.' });
   return MOCK_LINES[mockI++ % MOCK_LINES.length];
@@ -133,11 +191,16 @@ const errorResponse = e => json(e.status >= 400 && e.status < 600 ? e.status : 5
 
 /**
  * @param {string} route  'status' | 'chat' | 'transcribe' | 'tts'
- * @param {{ method: string, groqKey?: string, contentType?: string, body: () => Promise<Uint8Array> }} req
+ * @param {{ method: string, groqKey?: string, authorization?: string, contentType?: string, body: () => Promise<Uint8Array> }} req
  * @returns {Promise<{status:number, headers:Record<string,string>, body:string|Uint8Array}>}
  */
 export async function handle(route, req) {
   try {
+    const auth = req.authorization ? String(req.authorization) : '';
+    const userId = MOCK ? null : await verifyUser(auth);
+    if (REQUIRE_AUTH && !MOCK && !userId) return json(401, { error: 'Prijavi se ponovo (sesija je istekla).', code: 'login_required' });
+    const authForUsage = userId ? auth : '';
+
     if (route === 'status') {
       if (MOCK) return json(200, { ready: true, mock: true, keySource: 'mock' });
       const userKey = String(req.groqKey || '').trim();
@@ -155,19 +218,24 @@ export async function handle(route, req) {
       const { messages, json: wantJson, temperature, maxTokens, kind } = JSON.parse(new TextDecoder().decode(await req.body()) || '{}');
       if (!Array.isArray(messages) || messages.length > 60) return json(400, { error: 'messages must be an array (max 60)' });
       if (MOCK) { await new Promise(r => setTimeout(r, 500)); return json(200, { content: mockChat(kind, messages), model: 'mock' }); }
-      return json(200, await groqChat(key, { messages, json: wantJson, temperature, maxTokens: Math.min(Number(maxTokens) || 400, 2000) }));
+      const out = await groqChat(key, { messages, json: wantJson, temperature, maxTokens: Math.min(Number(maxTokens) || 400, 2000) });
+      await bumpUsage(authForUsage, { tokens: out.tokens });
+      return json(200, out);
     }
     if (route === 'transcribe') {
       const buf = await req.body();
       if (MOCK) return json(200, { text: 'Yesterday I go to office and I finish the report.' });
       if (buf.length < 2000) return json(200, { text: '' });
-      return json(200, { text: await groqTranscribe(key, buf, req.contentType || 'audio/webm') });
+      const text = await groqTranscribe(key, buf, req.contentType || 'audio/webm');
+      await bumpUsage(authForUsage);
+      return json(200, { text });
     }
     if (route === 'tts') {
       const { text, voice } = JSON.parse(new TextDecoder().decode(await req.body()) || '{}');
       if (MOCK) return json(501, { error: 'TTS is not available in mock mode' });
       if (!text || typeof text !== 'string') return json(400, { error: 'text is required' });
       const wav = await groqSpeech(key, text, voice);
+      await bumpUsage(authForUsage);
       return { status: 200, headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' }, body: wav };
     }
     return json(404, { error: 'Unknown endpoint' });
@@ -183,6 +251,7 @@ export function vercelHandler(route) {
     const r = await handle(route, {
       method: request.method,
       groqKey: request.headers.get('x-groq-key'),
+      authorization: request.headers.get('authorization') || '',
       contentType: request.headers.get('content-type') || '',
       body: async () => new Uint8Array(await request.arrayBuffer()),
     });

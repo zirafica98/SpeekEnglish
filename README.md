@@ -1,7 +1,7 @@
 # 🎙️ SpeekEnglish – vežbanje engleskog kroz sastanke
 
 Svakodnevno vežbaj govorni engleski u **simuliranim video sastancima** sa AI avatarom.
-Sve je **besplatno**: AI je Groq (besplatan nalog), glas avatara je ugrađen u pregledač, a aplikacija radi lokalno na tvom računaru.
+Sve je **besplatno**: AI je Groq (besplatan nalog), glas avatara je ugrađen u pregledač, prijava i baza su na Supabase-u, a aplikacija je na Vercel-u: **https://speek-english.vercel.app** (radi i kao instalirana aplikacija na telefonu – PWA).
 
 ## Šta aplikacija ima
 
@@ -17,11 +17,20 @@ Sve je **besplatno**: AI je Groq (besplatan nalog), glas avatara je ugrađen u p
 - **💡 Pomoć**: kad ne znaš šta da kažeš, dobiješ 3 predloga sa prevodom
 - **🇷🇸 Prevedi** svaku rečenicu avatara, **🔁 Ponovi** da je čuješ još jednom
 - **Izveštaj posle sastanka**: ocena, procenjen nivo, greške, prirodnije fraze, novi vokabular i savet za sledeći put
-- **Istorija** svih sastanaka (čuva se u pregledaču)
+- **Prijava** emailom (link bez lozinke) ili Google nalogom; istorija i podešavanja su isti na svim uređajima
+- **Test nivoa** (A1–C1): adaptivni kviz od 15 pitanja + govorni deo koji AI ocenjuje po CEFR kriterijumima
+- **Moj napredak**: ocene kroz vreme, procenjen nivo po sesiji, tipične greške, a aplikacija sama predloži promenu nivoa
+- **PWA**: instalira se na telefon, mobilni raspored sastanka
 
 ## Kako radi Groq ključ
 
-Svaki korisnik koristi **svoj besplatan Groq ključ**. Aplikacija ga traži na početnoj strani, uz uputstvo. Ključ se čuva u pregledaču i šalje se samo serveru aplikacije, koji ga prosleđuje Groq-u. Plan je da se kasnije čuva šifrovan u bazi (vidi [docs/PLAN.md](docs/PLAN.md)).
+Svaki korisnik koristi **svoj besplatan Groq ključ**. Aplikacija ga traži uz uputstvo. Ključ se čuva **šifrovan u Supabase Vault-u** uz nalog (samo vlasnik može da ga pročita, preko funkcija u bazi) i šalje se samo našem `/api`, koji ga prosleđuje Groq-u.
+
+## Baza i prijava (Supabase)
+
+- Šema je u [supabase/migrations](supabase/migrations): `profiles`, `placement_tests`, `sessions`, `daily_usage`, sve sa Row Level Security; Groq ključ u Vault-u; `delete_my_account()` briše nalog i sve podatke.
+- Javni URL i *publishable* ključ su u `src/app/core/supabase.ts` (bezbedni su u pregledaču zbog RLS-a).
+- `/api/*` na Vercel-u prihvata samo prijavljene korisnike: proverava Supabase JWT (ES256) preko javnog JWKS-a, pa **nijedna tajna nije potrebna na serveru**.
 
 ## Pokretanje lokalno
 
@@ -34,7 +43,7 @@ Svaki korisnik koristi **svoj besplatan Groq ključ**. Aplikacija ga traži na p
 ## Deploy (Vercel)
 
 - Frontend je statički Angular build, a `/api/*` su Vercel Functions (`api/*.js`), koje koriste istu logiku kao lokalni server (`server/core.js`).
-- Podešavanja su u `vercel.json`. Na Vercel-u **ne treba** postavljati `GROQ_API_KEY`.
+- Podešavanja su u `vercel.json`. Na Vercel-u **ne treba** postavljati nikakve env varijable (ni `GROQ_API_KEY`).
 
 ## Svakodnevno korišćenje
 

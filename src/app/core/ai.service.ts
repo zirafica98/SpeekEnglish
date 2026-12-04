@@ -1,11 +1,14 @@
 import { Injectable, inject } from '@angular/core';
+import { AuthService } from './auth.service';
 import { StorageService } from './storage.service';
 import { ChatTurn, CoachCheck, Correction, ExplainLang, Hint, Level, Persona, Report, Topic } from './models';
 
 const LEVEL_GUIDE: Record<Level, string> = {
+  A1: 'The learner is A1 (beginner). Use only the most basic, frequent words and very short sentences (max 8 words). Present simple mostly. Speak slowly and clearly, repeat key words, and ask simple yes/no or either/or questions.',
   A2: 'The learner is A2 (elementary). Use very simple, common words and short sentences (max 12 words each). Speak in present simple and simple past mostly. Avoid idioms and phrasal verbs.',
   B1: 'The learner is B1 (intermediate). Use clear, everyday English with mostly common vocabulary. Short sentences. Occasionally use a useful business phrase.',
   B2: 'The learner is B2 (upper-intermediate). Use natural, professional English at normal complexity, including some common idioms and phrasal verbs.',
+  C1: 'The learner is C1 (advanced). Speak naturally and fluently like a native professional, with idioms, nuance and complex structures. Challenge them with open, thought-provoking questions.',
 };
 
 // Whisper sometimes "hears" these on silence/noise
@@ -14,6 +17,8 @@ const HALLUCINATIONS = /^(thank you\.?|thanks for watching!?|you|bye\.?|\.+|subt
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
+
+export interface SpeakingAssessment { range: number; accuracy: number; fluency: number; coherence: number; level: string; summarySr: string; strengthsSr?: string[]; weaknessesSr?: string[]; }
 
 export interface ServerStatus { ready: boolean; mock: boolean; keySource: 'user' | 'server' | 'none' | 'mock'; models?: Record<string, string>; }
 
@@ -33,15 +38,19 @@ function trim<T>(history: T[], keep = 14): T[] {
 @Injectable({ providedIn: 'root' })
 export class AiService {
   private store = inject(StorageService);
+  private auth = inject(AuthService);
 
-  /** Every request carries the user's own Groq key. */
-  private headers(extra: Record<string, string> = {}): Record<string, string> {
-    const key = this.store.groqKey();
-    return key ? { ...extra, 'x-groq-key': key } : extra;
+  /** Every request carries the login token and the user's own Groq key. */
+  private async headers(extra: Record<string, string> = {}, key = this.store.groqKey()): Promise<Record<string, string>> {
+    const h: Record<string, string> = { ...extra };
+    const token = await this.auth.token();
+    if (token) h['Authorization'] = `Bearer ${token}`;
+    if (key) h['x-groq-key'] = key;
+    return h;
   }
 
   private async post<T>(url: string, body: unknown): Promise<T> {
-    const r = await fetch(url, { method: 'POST', headers: this.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+    const r = await fetch(url, { method: 'POST', headers: await this.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new ApiError(data.error || `HTTP ${r.status}`, r.status);
     return data as T;
@@ -54,7 +63,7 @@ export class AiService {
 
   /** Natural AI voice (Groq Orpheus). Returns WAV bytes. Max ~200 characters per call. */
   async tts(text: string, voice: string): Promise<ArrayBuffer> {
-    const r = await fetch('/api/tts', { method: 'POST', headers: this.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ text, voice }) });
+    const r = await fetch('/api/tts', { method: 'POST', headers: await this.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ text, voice }) });
     if (!r.ok) {
       const data = await r.json().catch(() => ({}));
       const e = new ApiError(data.error || `HTTP ${r.status}`, r.status) as ApiError & { code?: string };
@@ -66,7 +75,7 @@ export class AiService {
 
   /** Checks the server and validates the Groq key (pass `key` to test a key before saving it). */
   async status(key?: string): Promise<ServerStatus> {
-    const headers = key !== undefined ? (key ? { 'x-groq-key': key } : {}) : this.headers();
+    const headers = await this.headers({}, key !== undefined ? key : this.store.groqKey());
     const r = await fetch('/api/status', { headers });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new ApiError(data.error || `HTTP ${r.status}`, r.status);
@@ -74,7 +83,7 @@ export class AiService {
   }
 
   async transcribe(blob: Blob): Promise<string> {
-    const r = await fetch('/api/transcribe', { method: 'POST', headers: this.headers({ 'Content-Type': blob.type || 'audio/webm' }), body: blob });
+    const r = await fetch('/api/transcribe', { method: 'POST', headers: await this.headers({ 'Content-Type': blob.type || 'audio/webm' }), body: blob });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new ApiError(data.error || `HTTP ${r.status}`, r.status);
     const t = String(data.text || '').trim();
@@ -180,5 +189,25 @@ Give max 8 mistakes (most important first), max 5 betterPhrases, 5-8 vocabulary 
       { role: 'user', content: `Meeting: ${p.title} (${p.minutes} min planned). Learner spoke ${userLines} times.\n\nTranscript:\n${p.transcript.map(m => `${m.role === 'user' ? 'LEARNER' : 'PARTNER'}: ${m.content}`).join('\n')}` },
     ], { json: true, temperature: 0.3, maxTokens: 1800 });
     return parseJSON<Report>(content);
+  }
+
+  /** Placement test: CEFR rating of a few spoken answers (text from speech recognition + timing). */
+  async assessSpeaking(answers: { task: string; text: string; seconds: number }[]): Promise<SpeakingAssessment | null> {
+    const content = await this.chat('assess', [
+      { role: 'system', content: `You are a certified CEFR speaking examiner. Rate a Serbian learner's SPOKEN English from a short placement test. The answers come from speech recognition: ignore punctuation, capitalisation and small recognition glitches, but do count real grammar and vocabulary errors. Very short or empty answers mean the learner could not do the task.
+Rate each criterion 1-5 using the CEFR qualitative aspects of spoken language (1 = A1, 2 = A2, 3 = B1, 4 = B2, 5 = C1):
+- range: variety and complexity of vocabulary and structures
+- accuracy: grammatical control
+- fluency: length and flow of answers (use words per minute and answer length)
+- coherence: linking ideas (because, so, however, first/then)
+Calibration: "I am Marko. I am from Serbia. I work in shop." ≈ range 1, accuracy 2. "Last weekend I went to the mountains with my friends and it was really nice, but the weather was a bit cold." ≈ range 3, accuracy 3, coherence 3.
+Return JSON only:
+{"range": n, "accuracy": n, "fluency": n, "coherence": n, "level": "A1|A2|B1|B2|C1", "summarySr": "2 sentences in Serbian (Latin script, informal ti form): what the learner can already do", "strengthsSr": ["..."], "weaknessesSr": ["... (most important things to improve, Serbian, max 3)"]}` },
+      { role: 'user', content: answers.map((a, i) => {
+        const words = a.text.split(/\s+/).filter(Boolean).length;
+        return `Task ${i + 1}: ${a.task}\nAnswer (${words} words in ${Math.round(a.seconds)} s, ${a.seconds > 3 ? Math.round(words / (a.seconds / 60)) : 0} wpm): "${a.text || '(no answer)'}"`;
+      }).join('\n\n') },
+    ], { json: true, temperature: 0.1, maxTokens: 600 });
+    return parseJSON<SpeakingAssessment>(content);
   }
 }
