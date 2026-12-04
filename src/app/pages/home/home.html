@@ -29,12 +29,14 @@
     }
 
     <button class="hero" [class.done]="doneToday()" (click)="startToday()">
-      <span class="play"><app-icon name="play" [size]="26" /></span>
       <span class="grow">
         <h2>{{ doneToday() ? 'Još jedan razgovor?' : 'Započni današnji razgovor' }}</h2>
         <p>{{ today.title }} sa {{ persona(today.persona).name.split(' ')[0] }} · ~{{ s().duration }} min</p>
       </span>
-      <span class="hero-emoji" aria-hidden="true">{{ today.icon }}</span>
+      <span class="hero-face-wrap">
+        <img class="hero-face" [src]="'/toon/' + today.persona + '/photo.webp'" alt="" />
+        <span class="play"><app-icon name="play" [size]="20" /></span>
+      </span>
     </button>
 
     <div class="duo">
@@ -123,7 +125,7 @@
           <div class="stack">
             @for (p of personas; track p.id) {
               <button class="option" [class.selected]="freePersona() === p.id" (click)="freePersona.set(p.id)">
-                <span class="letter">{{ p.name[0] }}</span><span>{{ p.name.split(' ')[0] }}<span class="opt-sub">{{ p.role }}</span></span>
+                <img class="face" [src]="'/toon/' + p.id + '/photo.webp'" alt="" /><span>{{ p.name.split(' ')[0] }}<span class="opt-sub">{{ p.role }}</span></span>
               </button>
             }
           </div>

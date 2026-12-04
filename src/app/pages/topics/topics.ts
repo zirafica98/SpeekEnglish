@@ -22,7 +22,7 @@ import { IconComponent } from '../../shared/icon.component';
           @if (done().has(t.id)) { <span class="done-mark" title="Rađeno"><app-icon name="check" [size]="15" [stroke]="3" /></span> }
           <span class="t-ico">{{ t.icon }}</span>
           <b>{{ t.title }}</b>
-          <span class="muted tiny">sa {{ persona(t).name.split(' ')[0] }}</span>
+          <span class="with"><img class="face-xs" [src]="'/toon/' + t.persona + '/photo.webp'" alt="" />sa {{ persona(t).name.split(' ')[0] }}</span>
           <span class="badge">{{ t.level }}</span>
         </button>
       } @empty { <p class="muted">Nema tema za ovaj nivo.</p> }
@@ -31,7 +31,7 @@ import { IconComponent } from '../../shared/icon.component';
     @if (picked(); as t) {
       <div class="sheet-backdrop" (click)="picked.set(null)">
         <div class="sheet" role="dialog" (click)="$event.stopPropagation()">
-          <div class="row"><span class="t-ico" style="font-size:2.6rem">{{ t.icon }}</span>
+          <div class="row"><img class="face-lg" [src]="'/toon/' + t.persona + '/photo.webp'" alt="" />
             <div class="grow"><h2>{{ t.title }}</h2><p class="muted small">sa {{ persona(t).name }} · {{ persona(t).role }}</p></div></div>
           <p>{{ t.scenario }}</p>
           <button class="option" (click)="start(t, false)">

@@ -28,7 +28,7 @@ export class App {
       const t = this.store.settings().theme;
       const theme = t === 'auto' ? (systemDark() ? 'dark' : 'light') : t;
       document.documentElement.dataset['theme'] = theme;
-      document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', theme === 'dark' ? '#111827' : '#F8FAFC'));
+      document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', theme === 'dark' ? '#0B0D18' : '#F5F6FB'));
     });
   }
 }
