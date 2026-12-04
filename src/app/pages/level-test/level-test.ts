@@ -81,6 +81,7 @@ export class LevelTestPage implements OnDestroy {
   protected assessment = signal<SpeakingAssessment | null>(null);
   protected result = signal<{ quizLevel: Level; quizScore: number; speakingLevel: Level | null; final: Level; confidence: number; tentative: boolean } | null>(null);
   protected saving = signal(false);
+  private testStored = false;
 
   ngOnDestroy(): void {
     cancelAnimationFrame(this.raf);
@@ -228,16 +229,16 @@ export class LevelTestPage implements OnDestroy {
   // ---------- save ----------
   async saveResult(): Promise<void> {
     const r = this.result();
-    if (!r) return;
+    if (!r || this.saving()) return;
     this.saving.set(true);
     try {
       const a = this.assessment();
-      const { error } = await supabase.from('placement_tests').insert({
+      const { error } = this.testStored ? { error: null } : await supabase.from('placement_tests').insert({
         self_level: this.selfLevel(), quiz_level: r.quizLevel, quiz_score: r.quizScore, speaking_level: r.speakingLevel,
         speaking: a ? { ...a, answers: this.spoken().map((s, i) => ({ task: this.tasks[i].en, ...s })) } : null,
         final_level: r.final, confidence: r.confidence,
       });
-      if (error) console.warn('Placement test not stored', error);
+      if (error) console.warn('Placement test not stored', error); else this.testStored = true;
       await this.store.setLevel(r.final, 'test', r.confidence);
       await this.auth.updateProfile({ onboarding_done: true });
       await this.router.navigateByUrl('/');
