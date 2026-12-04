@@ -66,6 +66,8 @@ export interface Settings {
   /** Voice for Serbian coach explanations: '' = automatic, 'off' = text only, else voice name */
   srVoice: string;
   liveCorr: boolean;
+  /** Colours: follow the phone, or always light/dark */
+  theme: 'auto' | 'light' | 'dark';
 }
 
 export interface ChatTurn {

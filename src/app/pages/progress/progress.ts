@@ -1,84 +1,82 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, computed, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { coachAccuracy, mistakeCategory } from '../../core/level-suggest';
 import { LEVELS, LEVEL_NAMES, Level } from '../../core/models';
 import { StorageService } from '../../core/storage.service';
-import { supabase } from '../../core/supabase';
 
 interface Point { x: number; y: number; label: string; value: string; date: number; }
 
 @Component({
   selector: 'app-progress',
-  imports: [RouterLink],
+  imports: [],
   template: `
-    <div class="page">
-      <a routerLink="/" class="back">← Početna</a>
-      <h1>📈 Moj napredak</h1>
+    <div class="page-head"><h1>Moj napredak</h1></div>
 
-      <div class="stat-tiles">
-        <div class="stat-tile"><span>Nivo</span><b>{{ level() }}</b><small>{{ levelNames[level()] }}{{ levelSource() }}</small></div>
-        <div class="stat-tile"><span>Sesija</span><b>{{ store.history().length }}</b><small>{{ meetings() }} sastanaka · {{ trainings() }} treninga</small></div>
-        <div class="stat-tile"><span>Minuta vežbe</span><b>{{ minutes() }}</b><small>ukupno</small></div>
-        <div class="stat-tile"><span>Dana zaredom</span><b>{{ store.streak() }} 🔥</b><small>niz vežbanja</small></div>
+    <div class="grid-2">
+      <div class="card level-hero stack">
+        <span class="muted small">Tvoj nivo</span>
+        <div class="lvl">{{ level() }}</div>
+        <div class="small">{{ levelLabel() }}<span class="muted">{{ levelSource() }}</span></div>
+        <button class="btn-link" style="align-self:center" (click)="router.navigate(['/level-test'])">Ponovi test nivoa</button>
       </div>
-
-      <div class="card">
-        <h3>Ocena sastanaka (1–10)</h3>
-        @if (scorePoints().length > 1) {
-          <svg class="chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Ocena sastanaka kroz vreme">
-            @for (g of [2, 4, 6, 8, 10]; track g) {
-              <line x1="0" x2="600" [attr.y1]="200 - g * 18" [attr.y2]="200 - g * 18" class="grid" />
-            }
-            <polyline [attr.points]="poly(scorePoints())" class="line" />
-            @for (p of scorePoints(); track p.date) {
-              <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" class="dot"><title>{{ p.label }}: {{ p.value }}</title></circle>
-            }
-          </svg>
-          <div class="chart-legend muted">{{ scorePoints()[0].label }} → {{ scorePoints().at(-1)!.label }}</div>
-        } @else { <p class="muted">Ovde će se pojaviti grafikon posle bar 2 sastanka sa izveštajem.</p> }
+      <div class="stat-grid">
+        <div class="card card-tight stat"><b>{{ store.history().length }}</b><span>razgovora</span></div>
+        <div class="card card-tight stat"><b>{{ minutes() }}</b><span>minuta</span></div>
+        <div class="card card-tight stat"><b>{{ store.streak() }} 🔥</b><span>dana zaredom</span></div>
       </div>
+    </div>
 
-      <div class="grid-2">
-        <div class="card">
-          <h3>Procenjeni nivo po sesiji</h3>
-          @if (levelPoints().length) {
-            <div class="level-strip">
-              @for (p of levelPoints(); track p.date) { <span class="lvl-chip" [attr.data-l]="p.value" [title]="p.label">{{ p.value }}</span> }
-            </div>
-            <p class="muted small-note">Ako 3 izveštaja zaredom pokažu viši ili niži nivo od tvog, aplikacija predloži promenu.</p>
-          } @else { <p class="muted">Još nema procena.</p> }
-        </div>
-        <div class="card">
-          <h3>🎯 Trening: tačno iz prve</h3>
-          @if (coachPoints().length) {
-            @for (p of coachPoints(); track p.date) {
-              <div class="bar-row"><span>{{ p.label }}</span><div class="bar"><div [style.width.%]="+p.value"></div></div><b>{{ p.value }}%</b></div>
-            }
-            <p class="muted small-note">Preko 85 % na 3 treninga zaredom znači da je nivo prelak.</p>
-          } @else { <p class="muted">Uradi trening sa ispravljanjem da vidiš ovu statistiku.</p> }
-        </div>
-      </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Ocene kroz vreme</h3>
+      @if (scorePoints().length > 1) {
+        <svg class="chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Ocena razgovora kroz vreme" style="margin-top:12px">
+          @for (g of [2, 4, 6, 8, 10]; track g) { <line x1="0" x2="600" [attr.y1]="200 - g * 18" [attr.y2]="200 - g * 18" class="grid" /> }
+          <polygon [attr.points]="area(scorePoints())" class="area" />
+          <polyline [attr.points]="poly(scorePoints())" class="line" />
+        </svg>
+        <div class="row muted tiny"><span class="grow">{{ scorePoints()[0].label }}</span><span>poslednja: <b>{{ scorePoints().at(-1)!.value }}</b></span></div>
+      } @else { <p class="muted" style="margin-top:8px">Grafikon se pojavljuje posle 2 razgovora sa izveštajem.</p> }
+    </div>
 
+    <div class="grid-2" style="margin-top:14px">
       <div class="card">
         <h3>Tvoje tipične greške</h3>
         @if (categories().length) {
-          @for (c of categories(); track c.name) {
-            <div class="bar-row"><span>{{ c.name }}</span><div class="bar"><div [style.width.%]="(c.count / categories()[0].count) * 100"></div></div><b>{{ c.count }}</b></div>
-          }
-          <h4>Poslednje greške</h4>
-          <ul class="mistakes">
-            @for (m of lastMistakes(); track $index) { <li><s>{{ m.original }}</s> → <b>{{ m.corrected }}</b><div class="muted small-note">{{ m.explanation }}</div></li> }
-          </ul>
-        } @else { <p class="muted">Greške iz izveštaja će se skupljati ovde.</p> }
+          <div style="margin-top:14px">
+            @for (c of categories(); track c.name) {
+              <div class="bar-row"><span>{{ c.name }}</span><b>{{ c.count }}</b><div class="bar"><div [style.width.%]="(c.count / categories()[0].count) * 100"></div></div></div>
+            }
+          </div>
+        } @else { <p class="muted" style="margin-top:8px">Greške iz izveštaja skupljaće se ovde.</p> }
       </div>
-
       <div class="card">
-        <h3>Danas</h3>
-        <p>AI zahteva: <b>{{ usage()?.requests ?? 0 }}</b> · tokena: <b>{{ (usage()?.tokens ?? 0).toLocaleString('sr') }}</b>
-          <span class="muted small-note">(besplatan Groq limit je oko 1.000 zahteva i 200.000 tokena dnevno)</span></p>
-        <button class="btn ghost small" (click)="router.navigate(['/level-test'])">Ponovi test nivoa</button>
+        <h3>🎯 Trening: tačno iz prve</h3>
+        @if (coachPoints().length) {
+          <div style="margin-top:14px">
+            @for (p of coachPoints(); track p.date) {
+              <div class="bar-row"><span>{{ p.label }}</span><b>{{ p.value }}%</b><div class="bar"><div [style.width.%]="+p.value" style="background:var(--success)"></div></div></div>
+            }
+          </div>
+        } @else { <p class="muted" style="margin-top:8px">Uradi trening sa ispravljanjem da vidiš ovo.</p> }
       </div>
+      @if (levelPoints().length) {
+        <div class="card full">
+          <h3>Procenjen nivo po razgovoru</h3>
+          <div class="chips" style="margin-top:12px">
+            @for (p of levelPoints(); track p.date) { <span class="lvl-chip" [attr.data-l]="p.value" [title]="p.label">{{ p.value }}</span> }
+          </div>
+          <p class="muted small" style="margin-top:10px">Ako 3 izveštaja zaredom pokažu viši ili niži nivo, aplikacija predloži promenu.</p>
+        </div>
+      }
+      @if (lastMistakes().length) {
+        <div class="card full">
+          <h3>Poslednje greške</h3>
+          @for (m of lastMistakes(); track $index) {
+            <div class="r-row"><div class="o">{{ m.original }}</div><div class="c">✓ {{ m.corrected }}</div><div class="e">{{ m.explanation }}</div></div>
+          }
+        </div>
+      }
     </div>
   `,
 })
@@ -87,7 +85,6 @@ export class ProgressPage {
   protected router = inject(Router);
   private auth = inject(AuthService);
   protected readonly levelNames = LEVEL_NAMES;
-  protected usage = signal<{ requests: number; tokens: number } | null>(null);
 
   protected level = computed(() => this.store.settings().level);
   protected levelSource = computed(() => {
@@ -122,14 +119,7 @@ export class ProgressPage {
   });
   protected lastMistakes = computed(() => this.allMistakes().slice(-8).reverse());
 
-  constructor() {
-    const uid = this.auth.user()?.id;
-    if (uid) {
-      const day = new Date().toISOString().slice(0, 10);
-      supabase.from('daily_usage').select('requests,tokens').eq('user_id', uid).eq('day', day).maybeSingle()
-        .then(({ data }) => this.usage.set(data as { requests: number; tokens: number } | null));
-    }
-  }
-
   poly(p: Point[]): string { return p.map(x => `${x.x},${x.y}`).join(' '); }
+  area(p: Point[]): string { return `${p[0].x},200 ${this.poly(p)} ${p.at(-1)!.x},200`; }
+  levelLabel(): string { const n = LEVEL_NAMES[this.level()].split('– ')[1] ?? ''; return n[0]?.toUpperCase() + n.slice(1); }
 }

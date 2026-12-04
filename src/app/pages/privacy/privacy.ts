@@ -5,8 +5,8 @@ import { RouterLink } from '@angular/router';
   selector: 'app-privacy',
   imports: [RouterLink],
   template: `
-    <div class="page narrow">
-      <a routerLink="/" class="back">← Nazad</a>
+    <div class="page-narrow prose">
+      <a routerLink="/" class="btn-link" style="display:inline-block;margin-bottom:12px">← Nazad</a>
       <h1>Privatnost i uslovi korišćenja</h1>
       <p class="muted">Poslednja izmena: 4. decembar 2026.</p>
 

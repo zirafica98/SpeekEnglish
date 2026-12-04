@@ -1,6 +1,5 @@
 import { Component, ElementRef, OnDestroy, OnInit, WritableSignal, computed, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { NgTemplateOutlet } from '@angular/common';
 import { AvatarComponent } from '../../avatar/avatar.component';
 import { Avatar3dComponent, estimateSpeechMs } from '../../avatar/avatar3d.component';
 import { AvatarState } from '../../avatar/avatar-renderer';
@@ -11,6 +10,7 @@ import { StorageService, dayKey } from '../../core/storage.service';
 import { ToastService } from '../../core/toast.service';
 import { VoiceService } from '../../core/voice.service';
 import { PERSONAS, TOPICS } from '../../data/topics';
+import { IconComponent } from '../../shared/icon.component';
 
 type Status = 'idle' | 'listening' | 'thinking' | 'speaking' | 'transcribing';
 type CorrState = { kind: 'pending' } | { kind: 'error'; text: string } | { kind: 'done'; c: Correction };
@@ -31,15 +31,15 @@ interface UiMessage {
 }
 
 const STATUS_LABEL: Record<Status, string> = {
-  idle: 'Čeka tvoj odgovor', listening: '🎤 Sluša te…', thinking: '💭 Razmišlja…',
-  speaking: '🔊 Govori', transcribing: '✍️ Obrađujem tvoj govor…',
+  idle: 'Tvoj red – pričaj', listening: 'Slušam te…', thinking: 'Razmišljam…',
+  speaking: 'Govori…', transcribing: 'Slušam šta si rekao…',
 };
 
 const fmt = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 @Component({
   selector: 'app-meeting',
-  imports: [AvatarComponent, Avatar3dComponent, NgTemplateOutlet],
+  imports: [AvatarComponent, Avatar3dComponent, IconComponent],
   templateUrl: './meeting.html',
   host: { '(document:keydown)': 'onKey($event)', '(window:beforeunload)': 'onUnload($event)' },
 })
@@ -63,10 +63,8 @@ export class MeetingPage implements OnInit, OnDestroy {
   /** 3D unless the user picked 2D or the 3D model failed to load. */
   protected use3d = computed(() => this.s().avatarMode === '3d' && !this.fallback2d());
   private fallback2d = signal(false);
-  private meter = viewChild<ElementRef<HTMLElement>>('meter');
-  private userTile = viewChild<ElementRef<HTMLElement>>('userTile');
+  private micBtn = viewChild<ElementRef<HTMLElement>>('micBtn');
   private chatPanel = viewChild<ElementRef<HTMLElement>>('chatPanel');
-  private cam = viewChild<ElementRef<HTMLVideoElement>>('cam');
   private typeInput = viewChild<ElementRef<HTMLInputElement>>('typeInput');
 
   protected readonly s = this.store.settings;
@@ -79,7 +77,7 @@ export class MeetingPage implements OnInit, OnDestroy {
   protected stats = signal<CoachStats>({ clean: 0, fixed: 0, skipped: 0 });
 
   protected status = signal<Status>('thinking');
-  protected statusLabel = computed(() => STATUS_LABEL[this.status()]);
+  protected statusLabel = computed(() => this.status() === 'speaking' ? `${this.p?.name.split(' ')[0] ?? ''} govori…` : STATUS_LABEL[this.status()]);
   protected avatarState = computed<AvatarState>(() => {
     const st = this.status();
     return st === 'speaking' ? 'speaking' : st === 'thinking' ? 'thinking' : 'listening';
@@ -97,9 +95,12 @@ export class MeetingPage implements OnInit, OnDestroy {
   protected elapsed = signal(0);
   protected elapsedLabel = computed(() => fmt(this.elapsed()));
   protected over = computed(() => this.minutes > 0 && this.elapsed() > this.minutes * 60);
-  protected tab = signal<'chat' | 'agenda'>('chat');
   protected hints = signal<Hint[] | 'loading' | null>(null);
-  protected camOn = signal(false);
+  /** Phone: the "Razgovor i ispravke" panel is folded by default (always open on desktop). */
+  protected sheetOpen = signal(false);
+  /** Training: the coach's explanation, shown as a card over the avatar. */
+  protected coachCard = signal<{ text: string; model?: string } | null>(null);
+  protected lastMsg = computed(() => this.messages().at(-1)?.text ?? '');
   protected fmt = fmt;
   protected readonly freePhrases = ['Could you say that again, please?', 'What do you mean by …?', 'In my opinion, …', "That's a good point, but …", 'Let me think for a second.', 'How about you?'];
 
@@ -126,7 +127,6 @@ export class MeetingPage implements OnInit, OnDestroy {
   private msgId = 0;
   private timer?: ReturnType<typeof setInterval>;
   private raf = 0;
-  private camStream: MediaStream | null = null;
 
   async ngOnInit(): Promise<void> {
     const t = TOPICS.find(x => x.id === this.topic());
@@ -162,7 +162,6 @@ export class MeetingPage implements OnInit, OnDestroy {
     if (this.recorder.recording) this.recorder.stop();
     clearInterval(this.timer);
     cancelAnimationFrame(this.raf);
-    this.stopCamera();
   }
 
   // ---------- conversation ----------
@@ -341,6 +340,7 @@ export class MeetingPage implements OnInit, OnDestroy {
     text = text.trim();
     if (this.ended || this.busy || !text) return;
     this.hints.set(null);
+    this.coachCard.set(null);
     if (this.coach) { this.coachTurn(text); return; }
     const prevAi = this.lastAi;
     this.history.push({ role: 'user', content: text });
@@ -425,6 +425,7 @@ export class MeetingPage implements OnInit, OnDestroy {
   private addMessage(kind: UiMessage['kind'], text: string, model?: string): UiMessage {
     const m: UiMessage = { id: ++this.msgId, kind, text, model, mark: signal(null), correction: signal(null), translation: signal(null) };
     this.messages.update(list => [...list, m]);
+    if (kind === 'coach') this.coachCard.set({ text, model });
     this.scrollChat();
     return m;
   }
@@ -439,6 +440,7 @@ export class MeetingPage implements OnInit, OnDestroy {
 
   // ---------- UI actions ----------
   protected micClick(): void {
+    this.coachCard.set(null);
     if (this.recorder.recording) this.stopListening();
     else { this.micDenied = false; this.startListening(false); }
   }
@@ -455,9 +457,9 @@ export class MeetingPage implements OnInit, OnDestroy {
 
   protected toggleCaptions(): void { this.store.update('captions', !this.s().captions); }
 
-  protected toggleTranscript(): void {
-    this.store.update('showTranscript', !this.s().showTranscript);
-    if (this.s().showTranscript) this.scrollChat();
+  protected toggleSheet(): void {
+    this.sheetOpen.update(v => !v);
+    if (this.sheetOpen()) this.scrollChat();
   }
 
   protected async translate(m: UiMessage): Promise<void> {
@@ -499,25 +501,9 @@ export class MeetingPage implements OnInit, OnDestroy {
     this.router.navigate(['/report', entry.date]); // the report page generates the report
   }
 
-  protected async toggleCamera(): Promise<void> {
-    if (this.camStream) return this.stopCamera();
-    try {
-      this.camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 400 } });
-      this.camOn.set(true);
-      setTimeout(() => { const v = this.cam()?.nativeElement; if (v) v.srcObject = this.camStream; });
-    } catch { this.toast.show('Kamera nije dostupna ili nije dozvoljena.'); }
-  }
-
-  private stopCamera(): void {
-    this.camStream?.getTracks().forEach(t => t.stop());
-    this.camStream = null; this.camOn.set(false);
-  }
-
   private meterLoop = (): void => {
     const l = this.recorder.recording ? this.recorder.level() : 0;
-    const bar = this.meter()?.nativeElement;
-    if (bar) bar.style.height = `${Math.round(l * 100)}%`;
-    this.userTile()?.nativeElement.classList.toggle('talking', l > 0.12);
+    this.micBtn()?.nativeElement.style.setProperty('--ring', `${10 + Math.round(l * 26)}px`);
     this.raf = requestAnimationFrame(this.meterLoop);
   };
 
@@ -526,7 +512,7 @@ export class MeetingPage implements OnInit, OnDestroy {
     if (e.code === 'Space' && !typing && !e.repeat) { e.preventDefault(); this.micClick(); }
     if (!typing && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.key === 'c' || e.key === 'C') this.toggleCaptions();
-      if (e.key === 't' || e.key === 'T') this.toggleTranscript();
+      if (e.key === 't' || e.key === 'T') this.toggleSheet();
     }
     if (e.key === 'Escape') {
       if (this.speaking) { this.interruptVoice(); this.status.set('idle'); }
@@ -537,8 +523,6 @@ export class MeetingPage implements OnInit, OnDestroy {
   protected onUnload(e: BeforeUnloadEvent): void {
     if (!this.ended && this.transcript.some(m => m.role === 'user')) e.preventDefault();
   }
-
-  protected userInitials(): string { return (this.s().name || 'Me').slice(0, 2).toUpperCase(); }
 }
 
 /** Split text into sentence chunks of at most ~190 characters (Groq TTS limit is 200). */

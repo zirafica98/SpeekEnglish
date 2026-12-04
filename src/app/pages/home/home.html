@@ -1,199 +1,140 @@
-<header class="topbar">
-  <div class="brand"><span class="logo">🎙️</span> SpeekEnglish <small>meeting practice</small></div>
-  <div class="stats">
-    <div class="stat" title="Uzastopni dani vežbanja"><span>{{ store.streak() }}</span> 🔥<span class="hide-sm"> dana zaredom</span></div>
-    <a class="stat link" routerLink="/progress" title="Moj napredak"><span>{{ store.history().length }}</span> 📈<span class="hide-sm"> napredak</span></a>
-    @if (install.canInstall()) { <button class="stat link" (click)="install.prompt()" title="Instaliraj aplikaciju">📲<span class="hide-sm"> Instaliraj</span></button> }
-    <a class="user-btn" routerLink="/account" [title]="auth.user()?.email ?? 'Nalog'">{{ initial() }}</a>
+<div class="greet row" style="align-items:flex-start">
+  <div class="grow">
+    <h1>Zdravo{{ firstName() ? ', ' + firstName() : '' }}! 👋</h1>
+    @if (store.streak()) { <div class="streak"><app-icon name="flame" [size]="20" /> {{ store.streak() }} {{ store.streak() === 1 ? 'dan' : 'dana' }} zaredom</div> }
+    @else { <p class="muted">Spreman za današnji engleski?</p> }
   </div>
-</header>
+  <a class="badge" routerLink="/profile" title="Tvoj nivo" style="font-size:.9rem;padding:6px 12px;text-decoration:none">{{ s().level }}</a>
+</div>
 
-@switch (banner()?.kind) {
-  @case ('warn') {
-    <app-key-setup (saved)="checkServer()" />
-  }
-  @case ('info') {
-    <div class="banner info">🧪 <b>MOCK režim:</b> AI ne radi, odgovori su unapred zadati (samo za probu izgleda). Za pravi razgovor pokreni <code>npm start</code>.</div>
-  }
-  @case ('down') {
-    <div class="banner">⚠️ Server trenutno nije dostupan. Proveri internet vezu i osveži stranicu.</div>
-  }
-}
+<div class="home-grid" style="margin-top:20px">
+  <div>
+    @switch (banner()) {
+      @case ('warn') { <div style="margin-bottom:16px"><app-key-setup (saved)="checkServer()" /></div> }
+      @case ('mock') { <div class="notice warning" style="margin-bottom:16px">🧪 <span><b>Probni režim:</b> AI nije povezan, odgovori su unapred zadati.</span></div> }
+      @case ('down') { <div class="notice warning" style="margin-bottom:16px">⚠️ <span>Server trenutno nije dostupan. Proveri internet i osveži stranicu.</span></div> }
+    }
 
-@if (suggestion(); as sg) {
-  <div class="banner info suggest">
-    <div>{{ sg.dir === 'up' ? '🚀' : '🧭' }} <b>{{ sg.dir === 'up' ? 'Spreman si za ' + sg.level + '?' : 'Da probamo ' + sg.level + '?' }}</b> {{ sg.reason }}</div>
-    <div class="row-btns">
-      <button class="btn primary small" (click)="acceptSuggestion(sg.level)">Pređi na {{ sg.level }}</button>
-      <button class="btn ghost small" (click)="dismissSuggestion()">Ostani na {{ s().level }}</button>
-    </div>
-  </div>
-}
-
-<main class="home-grid">
-  <div class="col-main">
-    <div class="card today">
-      <div class="big-ico">{{ today.icon }}</div>
-      <div class="grow">
-        <div class="t-label">{{ doneToday() ? '✅ Današnji sastanak je odrađen – možeš još jedan!' : 'Sastanak dana' }}</div>
-        <div class="t-title">{{ today.title }}</div>
-        <div class="muted">sa {{ persona(today.persona).name }} · {{ persona(today.persona).role }}</div>
+    @if (suggestion(); as sg) {
+      <div class="card stack" style="margin-bottom:16px">
+        <div class="row">
+          <span class="ico-tile green">{{ sg.dir === 'up' ? '🚀' : '🧭' }}</span>
+          <div class="grow"><h3>{{ sg.dir === 'up' ? 'Spreman si za ' + sg.level + '?' : 'Da probamo ' + sg.level + '?' }}</h3><p class="muted small">{{ sg.reason }}</p></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary grow" (click)="acceptSuggestion(sg.level)">Pređi na {{ sg.level }}</button>
+          <button class="btn btn-ghost grow" (click)="dismissSuggestion()">Ostani na {{ s().level }}</button>
+        </div>
       </div>
-      <button class="btn primary" (click)="startTopic(today)">Uđi na sastanak ▶</button>
+    }
+
+    <button class="hero" [class.done]="doneToday()" (click)="startToday()">
+      <span class="play"><app-icon name="play" [size]="26" /></span>
+      <span class="grow">
+        <h2>{{ doneToday() ? 'Još jedan razgovor?' : 'Započni današnji razgovor' }}</h2>
+        <p>{{ today.title }} sa {{ persona(today.persona).name.split(' ')[0] }} · ~{{ s().duration }} min</p>
+      </span>
+      <span class="hero-emoji" aria-hidden="true">{{ today.icon }}</span>
+    </button>
+
+    <div class="duo">
+      <button class="mode-card purple" (click)="sheet.set('coach')">
+        <span class="ico-tile purple">🎯</span>
+        <b>Trening sa ispravljanjem</b>
+        <span>Zaustavi te na grešci i objasni na srpskom.</span>
+      </button>
+      <button class="mode-card green" (click)="sheet.set('free')">
+        <span class="ico-tile green">💬</span>
+        <b>Slobodan razgovor</b>
+        <span>Pričaš o čemu god želiš.</span>
+      </button>
     </div>
 
-    <h2>🎯 Trening sa ispravljanjem</h2>
-    <div class="card coach-card">
-      <p class="muted coach-desc">Avatar te zaustavi čim pogrešiš, <b>na srpskom</b> ti objasni šta je problem i traži da rečenicu kažeš ponovo, tačno. Tako u krug, do kraja treninga.</p>
-      <div class="freestyle">
-        <label>Tema
-          <select [ngModel]="coachTopic()" (ngModelChange)="coachTopic.set($event)">
-            <option value="free">✍️ Moja tema / slobodno</option>
-            @for (t of topics; track t.id) { <option [value]="t.id">{{ t.icon }} {{ t.title }}</option> }
-          </select>
-        </label>
-        @if (coachTopic() === 'free') {
-          <label class="grow">Tvoja tema <span class="muted">(opciono)</span>
-            <input type="text" maxlength="200" placeholder="npr. my job, travelling, past tense…" [ngModel]="coachFree()" (ngModelChange)="coachFree.set($event)" (keydown.enter)="startCoach()" />
-          </label>
-        }
-        <label>Trajanje
-          <select [ngModel]="s().coachDuration" (ngModelChange)="set('coachDuration', +$event)">
-            @for (d of coachDurations; track d) { <option [ngValue]="d">{{ d ? d + ' minuta' : 'bez ograničenja' }}</option> }
-          </select>
-        </label>
-        <button class="btn primary" (click)="startCoach()">Počni trening ▶</button>
-      </div>
-    </div>
-
-    <h2>Freestyle razgovor</h2>
-    <div class="card freestyle">
-      <label class="grow">
-        <span>O čemu želiš da pričaš? <span class="muted">(opciono)</span></span>
-        <input type="text" maxlength="200" placeholder="npr. my weekend, a new phone, my favourite series… ili ostavi prazno"
-               [ngModel]="freeTopic()" (ngModelChange)="freeTopic.set($event)" (keydown.enter)="startFree()" />
-      </label>
-      <label>Sagovornik
-        <select [ngModel]="freePersona()" (ngModelChange)="freePersona.set($event)">
-          @for (p of personas; track p.id) { <option [value]="p.id">{{ p.name }} – {{ p.role }}</option> }
-        </select>
-      </label>
-      <button class="btn primary" (click)="startFree()">Započni sastanak ▶</button>
-    </div>
-
-    <h2>Teme za sastanke</h2>
-    <div class="topic-grid">
-      @for (t of topics; track t.id) {
-        <button class="topic" (click)="startTopic(t)">
-          <div class="ico">{{ t.icon }}</div>
-          <div class="title">{{ t.title }}</div>
-          <div class="meta">
-            <span class="pill">{{ t.level }}</span> sa {{ persona(t.persona).name.split(' ')[0] }}
-            @if (doneIds().has(t.id)) { <span class="done">✓ rađeno</span> }
-          </div>
-        </button>
-      }
-    </div>
+    @if (install.canInstall()) {
+      <button class="card card-link row" style="margin-top:14px" (click)="install.prompt()">
+        <span class="ico-tile"><app-icon name="install" /></span>
+        <span class="grow"><b>Instaliraj aplikaciju</b><br><span class="muted small">Otvaraj je kao pravu aplikaciju sa početnog ekrana.</span></span>
+        <app-icon name="next" />
+      </button>
+    }
   </div>
 
-  <aside class="col-side">
-    <div class="card settings">
-      <h3>⚙️ Podešavanja</h3>
-      <div class="key-status">
-        <span>🔑 Groq ključ:</span>
-        @if (store.groqKey()) { <code>{{ maskedKey() }}</code> <button class="link-btn" (click)="removeKey()">ukloni</button> }
-        @else if (keySource() === 'server') { <span class="muted">serverski (lokalni razvoj)</span> }
-        @else { <span class="muted">nije dodat</span> }
-      </div>
-      <div class="key-status">
-        <span>📏 Nivo:</span> <span>{{ s().level }}</span> <a class="link-btn" routerLink="/level-test">test nivoa</a>
-      </div>
-      <label>Tvoje ime
-        <input type="text" maxlength="40" placeholder="npr. Mihajlo" [ngModel]="s().name" (ngModelChange)="set('name', $event.trim())" />
-      </label>
-      <label>Nivo engleskog
-        <select [ngModel]="s().level" (ngModelChange)="set('level', $event)">
-          @for (l of levels; track l) { <option [value]="l">{{ levelNames[l] }}</option> }
-        </select>
-      </label>
-      <label>Trajanje sastanka
-        <select [ngModel]="s().duration" (ngModelChange)="set('duration', +$event)">
-          @for (d of durations; track d) { <option [ngValue]="d">{{ d }} minuta</option> }
-        </select>
-      </label>
-      <label>
-        <span>Brzina govora avatara <span class="muted">{{ s().rate.toFixed(2) }}×</span></span>
-        <input type="range" min="0.6" max="1.2" step="0.05" [ngModel]="s().rate" (ngModelChange)="set('rate', +$event)" />
-      </label>
-      <label>Avatar
-        <select [ngModel]="s().avatarMode" (ngModelChange)="set('avatarMode', $event)">
-          <option value="3d">3D – realističan lik</option>
-          <option value="2d">2D – crtani lik (najbrži)</option>
-        </select>
-      </label>
-      <label>Glas za srpski (trening)
-        <select [ngModel]="s().srVoice" (ngModelChange)="set('srVoice', $event)">
-          <option value="">Automatski (najbolji dostupan)</option>
-          @for (v of srVoices(); track v.name) { <option [value]="v.name">{{ v.name }} ({{ v.lang }})</option> }
-          <option value="off">Bez glasa – samo tekst</option>
-        </select>
-      </label>
-      @if (!hasRealSerbian()) {
-        <p class="muted small-note">Ovaj pregledač nema pravi srpski glas. Najbolji besplatni srpski glasovi (prirodni, neuronski) su u pregledaču
-          <a href="https://www.microsoft.com/edge" target="_blank" rel="noopener">Microsoft Edge</a> – otvori aplikaciju u njemu.</p>
-      }
-      <button class="btn ghost small" style="margin-bottom:12px" (click)="testSerbianVoice()">🔊 Testiraj srpski glas</button>
-      <label>Glas avatara
-        <select [ngModel]="s().voiceMode" (ngModelChange)="set('voiceMode', $event)">
-          <option value="browser">Glas pregledača (bez limita)</option>
-          <option value="groq">Groq AI glas (prirodniji, dnevni limit)</option>
-        </select>
-      </label>
-      @if (s().voiceMode === 'groq') {
-        <p class="muted small-note">Jednom prihvati uslove modela na
-          <a href="https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english" target="_blank" rel="noopener">Groq konzoli</a>
-          (otvori link, pa klikni „Accept”). Ako AI glas ne radi, aplikacija sama prelazi na glas pregledača.</p>
-      }
-      <label>Objašnjenja grešaka
-        <select [ngModel]="s().lang" (ngModelChange)="set('lang', $event)">
-          <option value="sr">na srpskom</option><option value="en">na engleskom</option>
-        </select>
-      </label>
-      <label class="check">
-        <input type="checkbox" [ngModel]="s().handsFree" (ngModelChange)="set('handsFree', $event)" />
-        Hands-free (mikrofon se sam uključi kad avatar završi, a šalje kad ućutiš)
-      </label>
-      <label>
-        <span>Pauza pre slanja <span class="muted">{{ s().silence.toFixed(2) }} s</span></span>
-        <input type="range" min="1" max="4" step="0.25" [ngModel]="s().silence" (ngModelChange)="set('silence', +$event)" />
-      </label>
-      <label class="check">
-        <input type="checkbox" [ngModel]="s().captions" (ngModelChange)="set('captions', $event)" /> Prikaži titlove avatara
-      </label>
-      <label class="check">
-        <input type="checkbox" [ngModel]="s().showTranscript" (ngModelChange)="set('showTranscript', $event)" /> Prikaži razgovor (transkript) tokom sastanka
-      </label>
-      <label class="check">
-        <input type="checkbox" [ngModel]="s().liveCorr" (ngModelChange)="set('liveCorr', $event)" /> Ispravke tokom razgovora
-      </label>
-      <button class="btn ghost small" (click)="testVoice()">🔊 Testiraj glas</button>
-    </div>
+  <aside>
+    @if (last(); as l) {
+      <div class="section-title"><h3>Poslednji rezultat</h3><a class="btn-link" routerLink="/progress">Napredak</a></div>
+      <a class="card card-link row" [routerLink]="['/report', l.date]">
+        <div class="grow">
+          <div class="score-big">{{ l.report!.score }}<span class="muted" style="font-size:1rem">/10</span></div>
+          <div class="muted small">{{ l.title }}</div>
+          <div class="small" style="margin-top:4px">Nivo: <b>{{ s().level }}</b></div>
+        </div>
+        <div class="mini-bars" aria-hidden="true">
+          @for (b of bars(); track $index) { <i [style.height.%]="b * 10"></i> }
+        </div>
+      </a>
+    }
 
-    <div class="card history">
-      <h3>📈 Istorija</h3>
-      <div class="history-list">
+    <div class="section-title"><h3>Skorašnji razgovori</h3><a class="btn-link" routerLink="/topics">Sve teme</a></div>
+    <div class="card card-tight">
+      <div class="list">
         @for (h of recent(); track h.date) {
-          <a class="h-item" [href]="'/report/' + h.date" (click)="$event.preventDefault(); router.navigate(['/report', h.date])">
-            <div>
-              <div class="h-t">{{ h.title }}</div>
-              <div class="h-d">{{ h.date | date: 'd.M.yyyy.' }} · {{ h.minutes }} min · {{ h.userTurns }} odgovora</div>
-            </div>
-            @if (h.report?.score; as score) { <span class="score-badge" [class]="scoreClass(score)">{{ score }}/10</span> }
+          <a class="list-item" [routerLink]="['/report', h.date]">
+            <span class="ico-tile" [class.purple]="h.mode === 'coach'">{{ h.mode === 'coach' ? '🎯' : '💬' }}</span>
+            <span class="grow"><b class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ h.title }}</b>
+              <span class="muted tiny">{{ h.date | date: 'd.M. HH:mm' }} · {{ h.minutes }} min</span></span>
+            @if (h.report?.score; as score) { <span class="score-pill" [class]="scoreClass(score)">{{ score }}/10</span> }
           </a>
         } @empty {
-          <div class="muted">Još nema sastanaka. Kreni sa prvim! 🚀</div>
+          <p class="muted small" style="padding:8px 4px">Još nema razgovora. Kreni sa prvim! 🚀</p>
         }
       </div>
     </div>
   </aside>
-</main>
+</div>
+
+@if (sheet(); as sh) {
+  <div class="sheet-backdrop" (click)="sheet.set(null)">
+    <div class="sheet" role="dialog" (click)="$event.stopPropagation()">
+      @if (sh === 'coach') {
+        <div class="row"><span class="ico-tile purple">🎯</span><div class="grow"><h2>Trening</h2><p class="muted small">Kad pogrešiš, objasni ti na srpskom i traži da ponoviš.</p></div></div>
+        <label class="field">Tema
+          <select [ngModel]="coachTopic()" (ngModelChange)="coachTopic.set($event)">
+            <option value="free">✍️ Moja tema / bilo šta</option>
+            @for (t of topics; track t.id) { <option [value]="t.id">{{ t.icon }} {{ t.title }}</option> }
+          </select>
+        </label>
+        @if (coachTopic() === 'free') {
+          <label class="field">O čemu? <span class="help">Nije obavezno – npr. moj posao, putovanja, prošlo vreme</span>
+            <input type="text" maxlength="200" placeholder="Ostavi prazno za bilo šta" [ngModel]="coachFree()" (ngModelChange)="coachFree.set($event)" (keydown.enter)="startCoach()" />
+          </label>
+        }
+        <div class="field">Koliko dugo
+          <div class="seg">
+            @for (d of coachDurations; track d) { <button [class.active]="s().coachDuration === d" (click)="set('coachDuration', d)">{{ d ? d + ' min' : '∞' }}</button> }
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" (click)="startCoach()"><app-icon name="play" [size]="18" /> Počni trening</button>
+      } @else {
+        <div class="row"><span class="ico-tile green">💬</span><div class="grow"><h2>Slobodan razgovor</h2><p class="muted small">Pričaj o čemu god želiš.</p></div></div>
+        <label class="field">O čemu želiš da pričaš? <span class="help">Nije obavezno</span>
+          <input type="text" maxlength="200" placeholder="npr. moj vikend, novi telefon, omiljena serija" [ngModel]="freeTopic()" (ngModelChange)="freeTopic.set($event)" (keydown.enter)="startFree()" />
+        </label>
+        <div class="field">Sa kim
+          <div class="stack">
+            @for (p of personas; track p.id) {
+              <button class="option" [class.selected]="freePersona() === p.id" (click)="freePersona.set(p.id)">
+                <span class="letter">{{ p.name[0] }}</span><span>{{ p.name.split(' ')[0] }}<span class="opt-sub">{{ p.role }}</span></span>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="field">Koliko dugo
+          <div class="seg">
+            @for (d of durations; track d) { <button [class.active]="s().duration === d" (click)="set('duration', d)">{{ d }} min</button> }
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" (click)="startFree()"><app-icon name="play" [size]="18" /> Započni razgovor</button>
+      }
+    </div>
+  </div>
+}

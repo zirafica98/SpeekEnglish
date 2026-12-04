@@ -1,74 +1,76 @@
-<div class="report-wrap">
+<div style="max-width:960px">
+  <div class="page-head">
+    <button class="icon-btn" aria-label="Nazad" (click)="router.navigate(['/'])"><app-icon name="back" /></button>
+    <h2>Izveštaj</h2>
+  </div>
   @if (entry(); as e) {
     @if (loading()) {
-      <div class="loading"><div class="spinner"></div>Pravim izveštaj o tvom engleskom…</div>
+      <div class="loading"><div class="spinner"></div><h3>Pravim izveštaj o tvom engleskom…</h3><p>Traje desetak sekundi.</p></div>
     } @else if (e.report; as r) {
-      <div class="r-head">
-        <div class="r-score" [class]="scoreClass(r.score)">{{ r.score }}<small>/10</small></div>
-        <div>
-          <h1>{{ e.title }}</h1>
-          <div class="muted" style="margin-bottom:8px">
-            {{ e.date | date: 'd.M.yyyy. HH:mm' }} · {{ e.minutes }} min · {{ e.userTurns }} tvojih odgovora · procenjen nivo: <b>{{ r.level || '?' }}</b>
-          </div>
+      <div class="card report-head">
+        <div class="score-ring" [class]="scoreClass(r.score)">{{ r.score }}<small>od 10</small></div>
+        <div class="stack grow">
+          <h2>{{ r.score >= 8 ? 'Odlično! 🎉' : r.score >= 5 ? 'Dobar posao! 👍' : 'Svaki razgovor je napredak! 💪' }}</h2>
+          <div class="muted small">{{ e.title }} · {{ e.date | date: 'd.M.yyyy.' }} · {{ e.minutes }} min · nivo {{ r.level || '?' }}</div>
           @if (e.coachStats; as cs) {
-            <div class="coach-stats" style="margin-bottom:8px">
-              <span class="cs-ok">✓ {{ cs.clean }} tačno iz prve</span>
-              <span class="cs-fix">🔁 {{ cs.fixed }} ispravljeno</span>
-              <span class="cs-skip">⏭ {{ cs.skipped }} preskočeno</span>
+            <div class="chips">
+              <span class="badge success">✓ {{ cs.clean }} tačno iz prve</span>
+              <span class="badge warning">🔁 {{ cs.fixed }} ispravljeno</span>
+              <span class="badge">⏭ {{ cs.skipped }} preskočeno</span>
             </div>
           }
           <p>{{ r.summary }}</p>
         </div>
       </div>
 
-      <div class="r-grid">
-        <div class="card"><h3>💪 Šta je bilo dobro</h3>
-          <ul class="r-list">@for (x of r.strengths ?? []; track $index) { <li>{{ x }}</li> }</ul>
+      <div class="grid-2" style="margin-top:14px">
+        <div class="card"><h3>💪 Šta ti ide dobro</h3>
+          <ul class="check-list" style="margin-top:10px">@for (x of r.strengths ?? []; track $index) { <li><app-icon name="check" class="ok" [size]="20" /> {{ x }}</li> }</ul>
         </div>
-        <div class="card"><h3>🎯 Za sledeći put</h3><p style="line-height:1.6;margin:0">{{ r.nextTip }}</p></div>
+        <div class="card"><h3>💡 Savet za sledeći put</h3><p style="margin-top:10px">{{ r.nextTip }}</p></div>
 
-        <div class="card full"><h3>✍️ Greške i ispravke</h3>
+        <div class="card full"><h3>✍️ Greške</h3>
           @for (m of r.mistakes ?? []; track $index) {
-            <div class="r-row"><div class="o">{{ m.original }}</div><div class="c">{{ m.corrected }}</div><div class="e">{{ m.explanation }}</div></div>
-          } @empty { <p class="muted">Nema značajnih grešaka. Bravo! 🎉</p> }
+            <div class="r-row"><div class="o">{{ m.original }}</div><div class="c">✓ {{ m.corrected }}</div><div class="e">{{ m.explanation }}</div></div>
+          } @empty { <p class="muted" style="margin-top:8px">Nema značajnih grešaka. Bravo! 🎉</p> }
         </div>
 
-        <div class="card"><h3>✨ Prirodnije rečeno</h3>
+        <div class="card"><h3>✨ Lepši način da kažeš</h3>
           @for (b of r.betterPhrases ?? []; track $index) {
             <div class="r-row"><div class="e">{{ b.original }}</div><div class="c">→ {{ b.better }}</div></div>
           } @empty { <p class="muted">—</p> }
         </div>
-        <div class="card"><h3>📚 Novi vokabular</h3>
+        <div class="card"><h3>📚 Nove reči</h3>
           @for (v of r.vocabulary ?? []; track $index) {
             <div class="r-row"><b>{{ v.word }}</b> – {{ v.meaning }}<div class="e">{{ v.example }}</div></div>
           } @empty { <p class="muted">—</p> }
         </div>
 
-        <div class="card full"><h3>🗒️ Ceo razgovor</h3>
-          <details><summary>Prikaži transkript</summary>
+        <div class="card full">
+          <details><summary>Ceo razgovor</summary>
             <div class="r-transcript">
-              @for (m of e.transcript; track $index) { <div><b>{{ m.role === 'user' ? 'Ti' : 'Sagovornik' }}:</b> {{ m.content }}</div> }
+              @for (m of e.transcript; track $index) { <p style="margin:6px 0"><b>{{ m.role === 'user' ? 'Ti' : 'Sagovornik' }}:</b> {{ m.content }}</p> }
             </div>
           </details>
         </div>
       </div>
     } @else {
-      <div class="card">
+      <div class="card stack">
         <h3>Izveštaj nije mogao da se napravi</h3>
-        <p class="muted">Razgovor je sačuvan. Verovatno je dostignut besplatni limit; pokušaj kasnije.</p>
-        <details><summary>Transkript</summary>
+        <p class="muted">Razgovor je sačuvan. Verovatno je potrošen besplatni dnevni limit – pokušaj kasnije.</p>
+        <details><summary>Ceo razgovor</summary>
           <div class="r-transcript">
-            @for (m of e.transcript; track $index) { <div><b>{{ m.role === 'user' ? 'Ti' : 'Sagovornik' }}:</b> {{ m.content }}</div> }
+            @for (m of e.transcript; track $index) { <p style="margin:6px 0"><b>{{ m.role === 'user' ? 'Ti' : 'Sagovornik' }}:</b> {{ m.content }}</p> }
           </div>
         </details>
       </div>
     }
 
     @if (!loading()) {
-      <div class="r-actions">
-        <button class="btn primary" (click)="router.navigate(['/'])">🏠 Početna</button>
-        <button class="btn ghost" (click)="again()">🔁 Ponovi istu temu</button>
-        @if (!e.report) { <button class="btn ghost" (click)="generate()">↻ Pokušaj ponovo izveštaj</button> }
+      <div class="row wrap" style="margin-top:20px">
+        @if (!e.report) { <button class="btn btn-primary btn-lg grow" (click)="generate()"><app-icon name="refresh" /> Pokušaj ponovo</button> }
+        <button class="btn btn-secondary btn-lg grow" (click)="again()"><app-icon name="refresh" /> Ponovi temu</button>
+        <button class="btn btn-primary btn-lg grow" (click)="router.navigate(['/'])"><app-icon name="home" /> Početna</button>
       </div>
     }
   }

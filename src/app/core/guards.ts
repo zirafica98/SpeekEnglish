@@ -10,13 +10,13 @@ export const authGuard: CanActivateFn = async (_route, state) => {
   return router.createUrlTree(['/login'], { queryParams: state.url !== '/' ? { next: state.url } : {} });
 };
 
-/** New users first take the level test (they may skip it). */
+/** New users first go through the welcome steps (name, AI key, level test). */
 export const onboardingGuard: CanActivateFn = async () => {
   const auth = inject(AuthService), router = inject(Router);
   await auth.loadProfile().catch(() => null);
   const profile = auth.profile(); // the live copy (updated after the test), not the first loaded row
   if (!profile || profile.onboarding_done) return true;
-  return router.createUrlTree(['/level-test']);
+  return router.createUrlTree(['/welcome']);
 };
 
 /** The login page is only for logged-out visitors. */

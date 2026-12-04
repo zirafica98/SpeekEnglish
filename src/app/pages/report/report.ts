@@ -4,10 +4,11 @@ import { Router } from '@angular/router';
 import { AiService } from '../../core/ai.service';
 import { StorageService } from '../../core/storage.service';
 import { ToastService } from '../../core/toast.service';
+import { IconComponent } from '../../shared/icon.component';
 
 @Component({
   selector: 'app-report',
-  imports: [DatePipe],
+  imports: [DatePipe, IconComponent],
   templateUrl: './report.html',
 })
 export class ReportPage implements OnInit {

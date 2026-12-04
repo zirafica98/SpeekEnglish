@@ -1,6 +1,6 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AiService, SpeakingAssessment } from '../../core/ai.service';
 import { AuthService } from '../../core/auth.service';
 import { LEVELS, LEVEL_NAMES, Level } from '../../core/models';
@@ -11,6 +11,7 @@ import { ToastService } from '../../core/toast.service';
 import { VoiceService } from '../../core/voice.service';
 import { QUESTION_BANK, QuizQuestion } from '../../data/level-questions';
 import { KeySetupComponent } from '../../shared/key-setup.component';
+import { IconComponent } from '../../shared/icon.component';
 
 type Step = 'intro' | 'self' | 'quiz' | 'key' | 'speak' | 'eval' | 'result' | 'manual';
 
@@ -36,7 +37,7 @@ interface Spoken { text: string; seconds: number; }
 
 @Component({
   selector: 'app-level-test',
-  imports: [FormsModule, KeySetupComponent],
+  imports: [FormsModule, KeySetupComponent, IconComponent],
   templateUrl: './level-test.html',
 })
 export class LevelTestPage implements OnDestroy {
@@ -83,6 +84,24 @@ export class LevelTestPage implements OnDestroy {
   protected saving = signal(false);
   private testStored = false;
 
+  constructor() {
+    const q = inject(ActivatedRoute).snapshot.queryParamMap;
+    if (q.has('manual')) this.step.set('manual');
+    else if (q.has('start')) this.step.set('self');
+  }
+
+  /** Back arrow: one step back where it makes sense, otherwise leave. */
+  back(): void {
+    const s = this.step();
+    if (s === 'self' || s === 'manual') this.step.set('intro');
+    else if (s === 'intro') this.router.navigateByUrl(this.retake() ? '/profile' : '/welcome');
+    else if (confirm('Prekinuti test? Odgovori do sada se neće sačuvati.')) this.router.navigateByUrl(this.retake() ? '/profile' : '/welcome');
+  }
+
+  levelLabel(l: Level): string { const n = LEVEL_NAMES[l].split('– ')[1] ?? l; return n[0].toUpperCase() + n.slice(1); }
+
+  levelText(l: Level): string { return SELF_LEVELS.find(s => s.level === l)?.text ?? ''; }
+
   ngOnDestroy(): void {
     cancelAnimationFrame(this.raf);
     if (this.recorder.recording) this.recorder.stop();
@@ -107,18 +126,18 @@ export class LevelTestPage implements OnDestroy {
     this.question.set(q);
   }
 
-  answer(i: number): void {
-    const q = this.question();
-    if (!q || this.picked() !== null) return;
-    this.picked.set(i);
+  /** Tap an option to select it; "Dalje" confirms. */
+  pick(i: number): void { this.picked.set(i); }
+
+  confirm(): void {
+    const q = this.question(), i = this.picked();
+    if (!q || i === null) return;
     const correct = i === q.answer;
     this.answers.update(a => [...a, { q, chosen: i, correct }]);
     // Staircase: harder after a correct answer, easier after a wrong one.
     this.idx = Math.min(LEVELS.length - 1, Math.max(0, this.idx + (correct ? 1 : -1)));
-    setTimeout(() => {
-      if (this.answers().length >= QUIZ_LENGTH) this.afterQuiz();
-      else this.next();
-    }, 350);
+    if (this.answers().length >= QUIZ_LENGTH) this.afterQuiz();
+    else this.next();
   }
 
   /** Quiz ability on a 0..4 scale: around the level where the learner gets ~half right. */
@@ -261,8 +280,6 @@ export class LevelTestPage implements OnDestroy {
       this.saving.set(false);
     }
   }
-
-  cancel(): void { this.router.navigate(['/']); }
 
   progressPct(): number {
     const s = this.step();
