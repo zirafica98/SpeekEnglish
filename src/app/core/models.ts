@@ -20,6 +20,10 @@ export interface Topic {
   title: string;
   level: string;
   persona: string;
+  /** 'life' = everyday situations; work topics leave it out. */
+  category?: 'work' | 'life';
+  /** Who the partner plays in this situation (e.g. "a waiter in a café"); defaults to the persona's job. */
+  role?: string;
   scenario: string;
   agenda: string[];
   phrases: string[];

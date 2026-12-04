@@ -5,7 +5,7 @@ Sve je **besplatno**: AI je Groq (besplatan nalog), glas avatara je ugrađen u p
 
 ## Šta aplikacija ima
 
-- **30 tema za razgovor** (A2–B1): prvi dan na poslu, weekly check-in, small talk, razgovor za posao, žalba klijenta, planiranje putovanja…
+- **50 tema za razgovor** (A2–B1): 30 poslovnih (prvi dan na poslu, weekly check-in, razgovor za posao, žalba klijenta…) i 20 svakodnevnih (kafić, lekar, kupovina, stan, hobiji, filmovi, putovanja…)
 - **🎯 Trening sa ispravljanjem**: avatar te zaustavi na svaku grešku, objasni je na srpskom i traži da rečenicu ponoviš tačno (detalji ispod)
 - **Freestyle**: upišeš bilo koju temu ili ostaviš prazno za slobodan razgovor, i izabereš sagovornika
 - **Sastanak dana**: tema se menja svaki dan, a brojač 🔥 prati koliko dana zaredom vežbaš

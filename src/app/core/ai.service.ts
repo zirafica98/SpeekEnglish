@@ -95,9 +95,11 @@ export class AiService {
       ? (p.freestyle?.trim()
         ? `This is an informal video meeting. The topic the user wants to talk about: "${p.freestyle.trim()}". Lead the conversation around this topic.`
         : "This is an informal video call with a friendly colleague. Chat naturally about anything: work, life, hobbies, news, plans. Follow the user's interests.")
-      : `Meeting: "${p.topic.title}". Situation: ${p.topic.scenario}\nAgenda (go through it naturally, one point at a time): ${p.topic.agenda.map((a, i) => `${i + 1}. ${a}`).join(' ')}`;
-    return `You are ${p.persona.name}, ${p.persona.role}. Personality: ${p.persona.personality}.
-You are in a live video meeting with ${p.userName || 'the user'}, who is practising spoken English. Everything you write will be spoken aloud by a text-to-speech voice.
+      : `${p.topic.category === 'life' ? 'Conversation' : 'Meeting'}: "${p.topic.title}". Situation: ${p.topic.scenario}\nAgenda (go through it naturally, one point at a time): ${p.topic.agenda.map((a, i) => `${i + 1}. ${a}`).join(' ')}`;
+    const role = p.topic?.role || p.persona.role;
+    const where = p.topic?.category === 'life' ? 'a live conversation (a role-play of an everyday situation)' : 'a live video meeting';
+    return `You are ${p.persona.name}, ${role}. Personality: ${p.persona.personality}.
+You are in ${where} with ${p.userName || 'the user'}, who is practising spoken English. Everything you write will be spoken aloud by a text-to-speech voice.
 ${situation}
 ${p.coach
       ? `This is a TRAINING session: a separate coach stops the user when they make a mistake and they repeat the sentence, so keep the conversation simple and steady. Ask short, clear questions that make the user answer with full sentences, and vary the grammar they need (past, present, future, present perfect, comparisons, conditionals).${p.minutes ? ` The session is planned for about ${p.minutes} minutes.` : ''}`
@@ -106,7 +108,7 @@ ${p.coach
 ${LEVEL_GUIDE[p.level]}
 
 Rules:
-- Stay in character as a real person in this meeting. Never say you are an AI or a language model.
+- Stay in character as a real person in this situation. Never say you are an AI or a language model.
 - Keep every reply SHORT: 1–3 sentences (max ~45 words), like real spoken conversation.
 - Ask only ONE question at a time, and make the user do most of the talking.
 - React to what the user actually said (show interest, agree, disagree politely, ask follow-up questions).

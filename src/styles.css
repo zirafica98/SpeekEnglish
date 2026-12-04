@@ -580,3 +580,4 @@ input[type=text], input[type=email], input[type=password], select, textarea { bo
 .hero-face-wrap { position: relative; flex-shrink: 0; z-index: 1; }
 .hero .hero-face-wrap .play { position: absolute; z-index: 2; left: -12px; bottom: -6px; width: 40px; height: 40px; }
 .hero h2 { margin-bottom: 2px; }
+.chips-sm .chip { min-height: 34px; padding: 5px 13px; font-size: .86rem; }
