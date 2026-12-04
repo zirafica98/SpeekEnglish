@@ -437,12 +437,17 @@ details summary { cursor: pointer; font-weight: 600; color: var(--primary); }
   .pill-exit { padding: 8px 12px; }
 }
 
-/* cartoon avatar */
+/* cartoon avatar: calm – blinks, breathes, nods gently and glows softly while speaking */
 .toon-wrap { position: absolute; inset: 0; overflow: hidden; container-type: size; }
 .toon { position: absolute; left: 50%; bottom: 0; margin-left: calc(min(100cqh - 76px, 100cqw / 0.84, 640px) * -0.42); height: min(100cqh - 76px, 100cqw / 0.84, 640px); aspect-ratio: 0.84; transform-origin: 50% 100%; animation: toon-breathe 4.5s ease-in-out infinite; transition: rotate .6s ease; }
-.toon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; opacity: 0; transition: opacity 90ms ease-out; user-select: none; -webkit-user-drag: none; }
-.toon img:first-child { opacity: 1; } /* the closed-mouth picture always stays underneath, so cross-fades never show the background */
-.toon img.on { opacity: 1; }
+.toon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; user-select: none; -webkit-user-drag: none; }
+.toon .toon-blink { opacity: 0; }
+.toon .toon-blink.on { opacity: 1; }
+.toon-glow { position: absolute; left: 50%; top: 4%; width: 92%; aspect-ratio: 1; translate: -50% 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--primary) 30%, transparent) 0%, transparent 68%); opacity: 0; transition: opacity .4s ease; }
+.toon.talking .toon-glow { opacity: 1; animation: toon-glow 1.6s ease-in-out infinite; }
 .toon[data-state=listening] { rotate: -1.5deg; }
 .toon[data-state=thinking] { rotate: 1.2deg; }
+.toon.talking { animation: toon-breathe 4.5s ease-in-out infinite, toon-nod 2.8s ease-in-out infinite; }
 @keyframes toon-breathe { 50% { transform: scale(1.012) translateY(-2px); } }
+@keyframes toon-nod { 0%, 100% { rotate: 0deg; } 30% { rotate: 1.2deg; } 65% { rotate: -1deg; } }
+@keyframes toon-glow { 50% { scale: 1.06; opacity: .7; } }

@@ -253,7 +253,11 @@ export class MeetingPage implements OnInit, OnDestroy {
       }
       if (token !== this.speakToken) return '';
       this.captions.set(chunks[i]);
-      await this.toon()?.speakWav(wav, chunks[i]);
+      const played = await this.toon()?.speakWav(wav);
+      if (played === false && token === this.speakToken) {
+        this.groqVoiceOff = true; // the browser blocked the audio → use the browser voice instead
+        return chunks.slice(i).join(' ');
+      }
       if (token !== this.speakToken) return '';
     }
     return '';
