@@ -1,0 +1,75 @@
+<div class="report-wrap">
+  @if (entry(); as e) {
+    @if (loading()) {
+      <div class="loading"><div class="spinner"></div>Pravim izveštaj o tvom engleskom…</div>
+    } @else if (e.report; as r) {
+      <div class="r-head">
+        <div class="r-score" [class]="scoreClass(r.score)">{{ r.score }}<small>/10</small></div>
+        <div>
+          <h1>{{ e.title }}</h1>
+          <div class="muted" style="margin-bottom:8px">
+            {{ e.date | date: 'd.M.yyyy. HH:mm' }} · {{ e.minutes }} min · {{ e.userTurns }} tvojih odgovora · procenjen nivo: <b>{{ r.level || '?' }}</b>
+          </div>
+          @if (e.coachStats; as cs) {
+            <div class="coach-stats" style="margin-bottom:8px">
+              <span class="cs-ok">✓ {{ cs.clean }} tačno iz prve</span>
+              <span class="cs-fix">🔁 {{ cs.fixed }} ispravljeno</span>
+              <span class="cs-skip">⏭ {{ cs.skipped }} preskočeno</span>
+            </div>
+          }
+          <p>{{ r.summary }}</p>
+        </div>
+      </div>
+
+      <div class="r-grid">
+        <div class="card"><h3>💪 Šta je bilo dobro</h3>
+          <ul class="r-list">@for (x of r.strengths ?? []; track $index) { <li>{{ x }}</li> }</ul>
+        </div>
+        <div class="card"><h3>🎯 Za sledeći put</h3><p style="line-height:1.6;margin:0">{{ r.nextTip }}</p></div>
+
+        <div class="card full"><h3>✍️ Greške i ispravke</h3>
+          @for (m of r.mistakes ?? []; track $index) {
+            <div class="r-row"><div class="o">{{ m.original }}</div><div class="c">{{ m.corrected }}</div><div class="e">{{ m.explanation }}</div></div>
+          } @empty { <p class="muted">Nema značajnih grešaka. Bravo! 🎉</p> }
+        </div>
+
+        <div class="card"><h3>✨ Prirodnije rečeno</h3>
+          @for (b of r.betterPhrases ?? []; track $index) {
+            <div class="r-row"><div class="e">{{ b.original }}</div><div class="c">→ {{ b.better }}</div></div>
+          } @empty { <p class="muted">—</p> }
+        </div>
+        <div class="card"><h3>📚 Novi vokabular</h3>
+          @for (v of r.vocabulary ?? []; track $index) {
+            <div class="r-row"><b>{{ v.word }}</b> – {{ v.meaning }}<div class="e">{{ v.example }}</div></div>
+          } @empty { <p class="muted">—</p> }
+        </div>
+
+        <div class="card full"><h3>🗒️ Ceo razgovor</h3>
+          <details><summary>Prikaži transkript</summary>
+            <div class="r-transcript">
+              @for (m of e.transcript; track $index) { <div><b>{{ m.role === 'user' ? 'Ti' : 'Sagovornik' }}:</b> {{ m.content }}</div> }
+            </div>
+          </details>
+        </div>
+      </div>
+    } @else {
+      <div class="card">
+        <h3>Izveštaj nije mogao da se napravi</h3>
+        <p class="muted">Razgovor je sačuvan. Verovatno je dostignut besplatni limit; pokušaj kasnije.</p>
+        <details><summary>Transkript</summary>
+          <div class="r-transcript">
+            @for (m of e.transcript; track $index) { <div><b>{{ m.role === 'user' ? 'Ti' : 'Sagovornik' }}:</b> {{ m.content }}</div> }
+          </div>
+        </details>
+      </div>
+    }
+
+    @if (!loading()) {
+      <div class="r-actions">
+        <button class="btn primary" (click)="router.navigate(['/'])">🏠 Početna</button>
+        <button class="btn ghost" (click)="again()">🔁 Ponovi istu temu</button>
+        @if (!e.report) { <button class="btn ghost" (click)="generate()">↻ Pokušaj ponovo izveštaj</button> }
+      </div>
+    }
+  }
+</div>

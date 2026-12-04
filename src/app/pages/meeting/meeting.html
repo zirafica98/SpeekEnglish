@@ -1,0 +1,143 @@
+<header class="meet-top">
+  <div class="meet-title"><span class="rec-dot"></span>{{ title }}</div>
+  @if (coach) {
+    <div class="coach-stats" title="Tačno iz prve · ispravljeno · preskočeno">
+      <span class="cs-ok">✓ {{ stats().clean }}</span><span class="cs-fix">🔁 {{ stats().fixed }}</span><span class="cs-skip">⏭ {{ stats().skipped }}</span>
+    </div>
+  }
+  <div class="meet-timer" [class.over]="over()"><span class="elapsed">{{ elapsedLabel() }}</span>@if (minutes) { / {{ fmt(minutes * 60) }} }</div>
+</header>
+
+<div class="meet-body" [class.no-side]="!s().showTranscript">
+  <div class="stage">
+    <div class="tile ai-tile" [class.speaking]="status() === 'speaking'">
+      @if (p) {
+        @if (use3d()) { <app-avatar3d [persona]="p" [state]="avatarState()" (failed)="on3dFailed($event)" /> }
+        @else { <app-avatar [persona]="p" [state]="avatarState()" /> }
+      }
+      <div class="tile-status" [class]="status()">{{ statusLabel() }}</div>
+      <div class="tile-name">{{ p?.name }} · {{ p?.role }}</div>
+      @if (s().captions && captions()) { <div class="captions">{{ captions() }}</div> }
+      @if (!s().showTranscript) { <div class="stage-hints"><ng-container *ngTemplateOutlet="hintsTpl" /></div> }
+    </div>
+    <div class="tile user-tile" #userTile>
+      @if (camOn()) { <video #cam autoplay muted playsinline></video> }
+      @else { <div class="user-initials">{{ userInitials() }}</div> }
+      <div class="tile-name">{{ s().name || 'You' }}</div>
+      <div class="mic-level"><span #meter></span></div>
+    </div>
+  </div>
+
+  @if (s().showTranscript) {
+  <aside class="side">
+    <div class="tabs">
+      <button class="tab" [class.active]="tab() === 'chat'" (click)="tab.set('chat')">💬 Razgovor</button>
+      <button class="tab" [class.active]="tab() === 'agenda'" (click)="tab.set('agenda')">📋 Agenda i fraze</button>
+    </div>
+
+    <div class="tab-panel" #chatPanel [hidden]="tab() !== 'chat'">
+      <div class="chat">
+        @for (m of messages(); track m.id) {
+          <div class="msg" [class]="m.kind">
+            <div class="who">{{ m.kind === 'ai' ? p.name : m.kind === 'coach' ? '🇷🇸 Trener' : (s().name || 'You') }}
+              @if (m.mark() === 'ok') { <span class="mark ok">✓</span> } @else if (m.mark() === 'wrong') { <span class="mark wrong">✗</span> }
+            </div>
+            <div class="bubble">{{ m.text }}
+              @if (m.model) { <div class="model-sentence">🗣️ {{ m.model }}</div> }
+            </div>
+            @if (m.kind === 'ai') {
+              @switch (m.translation()) {
+                @case (null) {
+                  <div class="tools">
+                    <button class="link-btn" (click)="translate(m)">🇷🇸 Prevedi</button>
+                    <button class="link-btn" (click)="replay(m.text)">🔊 Ponovi</button>
+                  </div>
+                }
+                @case ('loading') { <div class="tools"><span class="muted">…</span></div> }
+                @default {
+                  <div class="tools"><button class="link-btn" (click)="replay(m.text)">🔊 Ponovi</button></div>
+                  <div class="translation">{{ m.translation() }}</div>
+                }
+              }
+            }
+            @if (m.correction(); as c) {
+              @switch (c.kind) {
+                @case ('pending') { <div class="corr pending">Proveravam gramatiku…</div> }
+                @case ('error') { <div class="corr pending">{{ $any(c).text }}</div> }
+                @case ('done') {
+                  @let corr = $any(c).c;
+                  @if (!corr.hasMistakes || !corr.mistakes?.length) {
+                    <div class="corr ok">✓ Odlično! @if (corr.tip) { <span class="c-why">{{ corr.tip }}</span> }</div>
+                  } @else {
+                    <div class="corr fix">
+                      @for (x of corr.mistakes; track $index) {
+                        <div class="c-line"><del>{{ x.wrong }}</del> → <ins>{{ x.right }}</ins>
+                          @if (x.why) { <div class="c-why">{{ x.why }}</div> }
+                        </div>
+                      }
+                      @if (corr.corrected) { <div class="c-full">✍️ {{ corr.corrected }}</div> }
+                      @if (corr.tip) { <div class="c-why">💡 {{ corr.tip }}</div> }
+                    </div>
+                  }
+                }
+              }
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="tab-panel agenda" [hidden]="tab() !== 'agenda'">
+      @if (t) {
+        <h3>{{ t.icon }} {{ t.title }}</h3>
+        <p class="scenario">{{ t.scenario }}</p>
+        <h3>Agenda</h3>
+        <ol>@for (a of t.agenda; track a) { <li>{{ a }}</li> }</ol>
+        <h3>Korisne fraze</h3>
+        @for (ph of t.phrases; track ph) { <div class="phrase">{{ ph }}</div> }
+      } @else {
+        <h3>🗣️ Freestyle</h3>
+        <p class="scenario">@if (freestyle) { Tema: <b>{{ freestyle }}</b> } @else { Slobodan razgovor o bilo čemu. }</p>
+        <h3>Korisne fraze</h3>
+        @for (ph of freePhrases; track ph) { <div class="phrase">{{ ph }}</div> }
+      }
+    </div>
+
+    <ng-container *ngTemplateOutlet="hintsTpl" />
+  </aside>
+  }
+</div>
+
+<footer class="controls">
+  <form class="type-box" autocomplete="off" (submit)="$event.preventDefault(); sendTyped()">
+    <input #typeInput type="text" placeholder="…ili otkucaj odgovor i pritisni Enter" />
+  </form>
+  <div class="ctrl-row">
+    <button class="ctrl" [class.on]="camOn()" (click)="toggleCamera()" title="Kamera">📷<span>Kamera</span></button>
+    <button class="ctrl" [class.on]="s().captions" (click)="toggleCaptions()" title="Titlovi uključi/isključi (C)">💬<span>Titlovi</span></button>
+    <button class="ctrl" [class.on]="s().showTranscript" (click)="toggleTranscript()" title="Prikaži/sakrij razgovor (T)">📝<span>Razgovor</span></button>
+    <button class="ctrl" (click)="replay()" title="Ponovi poslednju rečenicu">🔁<span>Ponovi</span></button>
+    <button class="mic-btn" [class.recording]="status() === 'listening'" [class.busy]="status() === 'thinking' || status() === 'transcribing'" (click)="micClick()" title="Govori (Space)">
+      <span class="mic-ico">🎤</span><span class="mic-label">{{ micLabel() }}</span>
+    </button>
+    <button class="ctrl" (click)="showHints()" title="Ne znam šta da kažem">💡<span>Pomoć</span></button>
+    <button class="ctrl danger" (click)="end()" title="Završi sastanak">⏹<span>Završi</span></button>
+  </div>
+  <div class="kbd-hint">Space = mikrofon uključi/pošalji · C = titlovi · T = razgovor · Esc = prekini avatara</div>
+</footer>
+
+<ng-template #hintsTpl>
+    @if (hints(); as h) {
+  <div class="hints">
+    <h4>💡 Šta možeš da kažeš <button class="link-btn" (click)="hints.set(null)">zatvori ✕</button></h4>
+    @if (h === 'loading') {
+      <div class="muted">Smišljam predloge…</div>
+    } @else {
+      @for (x of $any(h); track $index) {
+        <div class="hint" title="Klikni da čuješ izgovor" (click)="sayHint(x)"><div class="en">{{ x.en }}</div><div class="sr">{{ x.sr }}</div></div>
+      } @empty { <div class="muted">Nema predloga.</div> }
+      <div class="muted" style="font-size:.78rem">Klik na predlog = čuj izgovor. Zatim ga izgovori svojim rečima.</div>
+    }
+  </div>
+}
+</ng-template>

@@ -1,0 +1,7 @@
+/dist
+/node_modules
+/.angular/cache
+/out-tsc
+.env
+.DS_Store
+npm-debug.log
