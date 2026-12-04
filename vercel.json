@@ -29,7 +29,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "microphone=(self), camera=()"
+          "value": "microphone=(self), camera=(self)"
         }
       ]
     },
