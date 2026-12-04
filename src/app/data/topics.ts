@@ -3,7 +3,7 @@ import { Persona, Topic } from '../core/models';
 
 export const PERSONAS: Record<string, Persona> = {
   emma: {
-    id: 'emma', name: 'Emma Clarke', role: 'Team Manager', gender: 'female',
+    id: 'emma', name: 'Laura Bennett', role: 'Team Manager', gender: 'female',
     personality: 'warm, organised and encouraging; likes clear plans',
     aiVoice: 'hannah',
   },
@@ -28,7 +28,7 @@ export const TOPICS: Topic[] = [
   {
     id: 'first-day', icon: '👋', title: 'First day at a new company', level: 'A2',
     persona: 'emma',
-    scenario: 'It is the user\'s first day at a new company. Emma is their new manager. She welcomes them, introduces the team and the office, and asks about their background and expectations.',
+    scenario: 'It is the user\'s first day at a new company. Laura is their new manager. She welcomes them, introduces the team and the office, and asks about their background and expectations.',
     agenda: ['Introductions', 'Your background and experience', 'How the team works', 'Questions about the first week'],
     phrases: ['Nice to meet you.', 'I have worked as … for … years.', 'Could you tell me more about …?'],
   },
@@ -49,7 +49,7 @@ export const TOPICS: Topic[] = [
   {
     id: 'team-event', icon: '🎉', title: 'Planning a team-building event', level: 'B1',
     persona: 'emma',
-    scenario: 'The team has a small budget for a team-building day. Emma and the user plan it together: when, where, what activities, food and budget.',
+    scenario: 'The team has a small budget for a team-building day. Laura and the user plan it together: when, where, what activities, food and budget.',
     agenda: ['Date and place', 'Activities', 'Food and drinks', 'Budget and next steps'],
     phrases: ['How about …?', 'I suggest that we …', 'That sounds good, but …'],
   },
@@ -77,7 +77,7 @@ export const TOPICS: Topic[] = [
   {
     id: 'office-problem', icon: '🛠️', title: 'Solving an office problem', level: 'A2–B1',
     persona: 'emma',
-    scenario: 'There is a problem in the office: it is too noisy and the internet is slow. Emma asks the user to describe the problem and together they think of solutions.',
+    scenario: 'There is a problem in the office: it is too noisy and the internet is slow. Laura asks the user to describe the problem and together they think of solutions.',
     agenda: ['Describe the problem', 'How it affects work', 'Possible solutions', 'Who does what'],
     phrases: ['The main problem is …', 'It is difficult to … because …', 'Maybe we could …'],
   },

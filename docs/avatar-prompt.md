@@ -4,7 +4,7 @@
 
 | Lik | Uloga | Kakav je | Izgled |
 |---|---|---|---|
-| **Emma Clarke** | menadžerka tima | topla, organizovana, ohrabruje | ~35 god., svetla put, talasasta kestenjasta kosa do ramena, plavo-sive oči, svetloplava bluza i bež sako |
+| **Laura Bennett** | menadžerka tima | topla, organizovana, ohrabruje | ~35 god., svetla put, talasasta kestenjasta kosa do ramena, plavo-sive oči, svetloplava bluza i bež sako |
 | **James Miller** | kolega, koordinator projekta | opušten, prijatan, malo duhovit | ~32 god., kratka smeđa kosa, kratka uredna brada, okrugle naočare, smeđe oči, svetloplava košulja |
 | **Sofia Martinez** | klijentkinja, šefica operacija | ljubazna ali direktna, drži do rokova | ~40 god., maslinasta put, tamna kosa u urednoj punđi, tamnosmeđe oči, bluza boje maline, male minđuše |
 | **Michael Brown** | HR menadžer | smiren, profesionalan, strpljiv | ~45 god., tamna put, kratka crna kosa sa malo sedih na slepoočnicama, pravougaone naočare, ljubičasta košulja i teget sako |
@@ -25,7 +25,7 @@ FRAMING (identical in every image)
 - Head size, position, lighting, clothes and hair must stay EXACTLY the same in all 6 versions of a character.
 
 THE 4 CHARACTERS
-1. emma – Emma Clarke, about 35, team manager, warm and organised. Light skin, wavy chestnut-brown shoulder-length hair, blue-grey eyes, light-blue blouse under a beige blazer.
+1. emma – Laura Bennett, about 35, team manager, warm and organised. Light skin, wavy chestnut-brown shoulder-length hair, blue-grey eyes, light-blue blouse under a beige blazer.
 2. james – James Miller, about 32, colleague, relaxed and a bit funny. Short brown hair, short neat beard, round glasses, brown eyes, light-blue shirt.
 3. sofia – Sofia Martinez, about 40, client, polite but direct. Olive skin, dark hair in a neat bun, dark-brown eyes, raspberry-coloured blouse, small earrings.
 4. michael – Michael Brown, about 45, HR manager, calm and patient. Dark skin, short black hair with a little grey at the temples, rectangular glasses, purple shirt and navy blazer.
