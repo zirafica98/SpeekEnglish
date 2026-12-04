@@ -457,6 +457,11 @@ export class MeetingPage implements OnInit, OnDestroy {
 
   protected toggleCaptions(): void { this.store.update('captions', !this.s().captions); }
 
+  protected toggleTranscript(): void {
+    this.store.update('showTranscript', !this.s().showTranscript);
+    if (this.s().showTranscript) this.scrollChat();
+  }
+
   protected toggleSheet(): void {
     this.sheetOpen.update(v => !v);
     if (this.sheetOpen()) this.scrollChat();
@@ -512,7 +517,7 @@ export class MeetingPage implements OnInit, OnDestroy {
     if (e.code === 'Space' && !typing && !e.repeat) { e.preventDefault(); this.micClick(); }
     if (!typing && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.key === 'c' || e.key === 'C') this.toggleCaptions();
-      if (e.key === 't' || e.key === 'T') this.toggleSheet();
+      if (e.key === 't' || e.key === 'T') this.toggleTranscript();
     }
     if (e.key === 'Escape') {
       if (this.speaking) { this.interruptVoice(); this.status.set('idle'); }

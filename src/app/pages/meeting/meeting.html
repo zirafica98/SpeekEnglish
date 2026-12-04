@@ -1,4 +1,4 @@
-<div class="meet" [class.sheet-open]="sheetOpen()">
+<div class="meet" [class.sheet-open]="sheetOpen()" [class.no-side]="!s().showTranscript">
   <section class="meet-stage">
     <div class="avatar-area">
       @if (p) {
@@ -15,6 +15,10 @@
           <span>✓ {{ stats().clean }}</span><span>🔁 {{ stats().fixed }}</span><span>⏭ {{ stats().skipped }}</span>
         </div>
       }
+      <button class="top-btn" [class.off]="!s().captions" (click)="toggleCaptions()" [attr.aria-pressed]="s().captions"
+              [attr.aria-label]="s().captions ? 'Isključi titlove' : 'Uključi titlove'" [title]="(s().captions ? 'Isključi' : 'Uključi') + ' titlove (C)'"><app-icon name="cc" [size]="20" /></button>
+      <button class="top-btn" [class.off]="!s().showTranscript" (click)="toggleTranscript()" [attr.aria-pressed]="s().showTranscript"
+              [attr.aria-label]="s().showTranscript ? 'Sakrij razgovor' : 'Prikaži razgovor'" [title]="(s().showTranscript ? 'Sakrij' : 'Prikaži') + ' razgovor i ispravke (T)'"><app-icon name="chat" [size]="20" /></button>
       <div class="timer" [class.over]="over()">{{ elapsedLabel() }}</div>
     </header>
 
@@ -56,6 +60,7 @@
     <button class="ctl-pill danger" (click)="end()"><app-icon name="check" [size]="20" [stroke]="2.5" /> Završi</button>
   </div>
 
+  @if (s().showTranscript) {
   <section class="meet-sheet" [class.closed]="!sheetOpen()">
     <button class="sheet-head" (click)="toggleSheet()" [attr.aria-expanded]="sheetOpen()">
       <app-icon name="chat" [size]="20" />
@@ -130,4 +135,5 @@
       <button class="btn btn-primary" type="submit" aria-label="Pošalji"><app-icon name="arrow" /></button>
     </form>
   </section>
+  }
 </div>

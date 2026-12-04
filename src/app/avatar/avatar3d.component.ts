@@ -68,7 +68,11 @@ export class Avatar3dComponent implements AfterViewInit, OnDestroy {
         ev => { if (ev.lengthComputable) this.progress.set(Math.min(99, Math.round((ev.loaded / ev.total) * 100))); },
       );
       if (this.destroyed) { head.dispose(); return; }
-      if (m.camera) head.setView('upper', { cameraY: -0.25, cameraDistance: 0.3, ...m.camera });
+      // Phones (tall stage): raise the head so the caption below doesn't cover the face.
+      const el = this.node().nativeElement;
+      const lift = el.clientHeight > el.clientWidth * 1.1 ? 0.22 : 0;
+      const cam = { cameraY: -0.25, cameraDistance: 0.3, ...m.camera };
+      head.setView('upper', { ...cam, cameraY: cam.cameraY + lift });
       this.progress.set(100);
     } catch (e) {
       console.error('3D avatar failed:', e);
