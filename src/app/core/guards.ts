@@ -13,7 +13,8 @@ export const authGuard: CanActivateFn = async (_route, state) => {
 /** New users first take the level test (they may skip it). */
 export const onboardingGuard: CanActivateFn = async () => {
   const auth = inject(AuthService), router = inject(Router);
-  const profile = await auth.loadProfile().catch(() => null);
+  await auth.loadProfile().catch(() => null);
+  const profile = auth.profile(); // the live copy (updated after the test), not the first loaded row
   if (!profile || profile.onboarding_done) return true;
   return router.createUrlTree(['/level-test']);
 };

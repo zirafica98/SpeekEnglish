@@ -232,14 +232,15 @@ export class LevelTestPage implements OnDestroy {
     this.saving.set(true);
     try {
       const a = this.assessment();
-      await supabase.from('placement_tests').insert({
+      const { error } = await supabase.from('placement_tests').insert({
         self_level: this.selfLevel(), quiz_level: r.quizLevel, quiz_score: r.quizScore, speaking_level: r.speakingLevel,
         speaking: a ? { ...a, answers: this.spoken().map((s, i) => ({ task: this.tasks[i].en, ...s })) } : null,
         final_level: r.final, confidence: r.confidence,
       });
+      if (error) console.warn('Placement test not stored', error);
       await this.store.setLevel(r.final, 'test', r.confidence);
       await this.auth.updateProfile({ onboarding_done: true });
-      this.router.navigate(['/']);
+      await this.router.navigateByUrl('/');
     } catch (e) {
       this.toast.error(e);
     } finally {
