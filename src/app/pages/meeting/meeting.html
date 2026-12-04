@@ -2,8 +2,11 @@
   <section class="meet-stage">
     <div class="avatar-area">
       @if (p) {
-        @if (use3d()) { <app-avatar3d class="avatar3d-wrap" [persona]="p" [state]="avatarState()" (failed)="on3dFailed($event)" /> }
-        @else { <app-avatar class="avatar-wrap" [persona]="p" [state]="avatarState()" /> }
+        @switch (kind()) {
+          @case ('toon') { <app-avatar-toon [persona]="p" [state]="avatarState()" /> }
+          @case ('3d') { <app-avatar3d [persona]="p" [state]="avatarState()" (failed)="on3dFailed($event)" /> }
+          @default { <app-avatar [persona]="p" [state]="avatarState()" /> }
+        }
       }
     </div>
 

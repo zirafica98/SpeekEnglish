@@ -2,6 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, WritableSignal, computed, inj
 import { Router } from '@angular/router';
 import { AvatarComponent } from '../../avatar/avatar.component';
 import { Avatar3dComponent, estimateSpeechMs } from '../../avatar/avatar3d.component';
+import { AvatarToonComponent, TOON_PERSONAS } from '../../avatar/avatar-toon.component';
 import { AvatarState } from '../../avatar/avatar-renderer';
 import { AiService } from '../../core/ai.service';
 import { ChatTurn, CoachStats, Correction, Hint, HistoryEntry, Persona, Topic } from '../../core/models';
@@ -39,7 +40,7 @@ const fmt = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:$
 
 @Component({
   selector: 'app-meeting',
-  imports: [AvatarComponent, Avatar3dComponent, IconComponent],
+  imports: [AvatarComponent, Avatar3dComponent, AvatarToonComponent, IconComponent],
   templateUrl: './meeting.html',
   host: { '(document:keydown)': 'onKey($event)', '(window:beforeunload)': 'onUnload($event)' },
 })
@@ -60,8 +61,14 @@ export class MeetingPage implements OnInit, OnDestroy {
 
   private avatar = viewChild(AvatarComponent);
   private avatar3d = viewChild(Avatar3dComponent);
-  /** 3D unless the user picked 2D or the 3D model failed to load. */
-  protected use3d = computed(() => this.s().avatarMode === '3d' && !this.fallback2d());
+  private toon = viewChild(AvatarToonComponent);
+  /** Which avatar is shown: the user's choice; cartoon falls back to 3D for characters without pictures, 3D to 2D if WebGL fails. */
+  protected kind = computed<'toon' | '3d' | '2d'>(() => {
+    if (this.fallback2d()) return TOON_PERSONAS.has(this.p?.id ?? '') ? 'toon' : '2d';
+    const st = this.s().avatarStyle ?? 'toon';
+    return st === 'toon' && !TOON_PERSONAS.has(this.p?.id ?? '') ? '3d' : st;
+  });
+  protected use3d = computed(() => this.kind() === '3d');
   private fallback2d = signal(false);
   private micBtn = viewChild<ElementRef<HTMLElement>>('micBtn');
   private chatPanel = viewChild<ElementRef<HTMLElement>>('chatPanel');
@@ -232,10 +239,14 @@ export class MeetingPage implements OnInit, OnDestroy {
     const rate = rateFactor ?? this.s().rate;
     return this.voice.speak(text, {
       voice, rate,
-      onStart: () => { if (!this.use3d()) this.avatar()?.startTalking(); },
+      onStart: () => { if (this.kind() === '2d') this.avatar()?.startTalking(); },
       onWord: () => this.avatar()?.wordPulse(),
-      onSentence: sentence => { if (this.use3d()) this.avatar3d()?.speakEstimated(sentence, estimateSpeechMs(sentence, rate)); },
-      onEnd: () => { this.avatar()?.stopTalking(); this.avatar3d()?.stop(); },
+      onSentence: sentence => {
+        if (voice === this.voiceObj) this.captions.set(sentence); // English: caption = the sentence being spoken
+        if (this.kind() === '3d') this.avatar3d()?.speakEstimated(sentence, estimateSpeechMs(sentence, rate));
+        else if (this.kind() === 'toon') this.toon()?.speakText(sentence, estimateSpeechMs(sentence, rate));
+      },
+      onEnd: () => { this.avatar()?.stopTalking(); this.avatar3d()?.stop(); this.toon()?.stop(); },
     });
   }
 
@@ -259,7 +270,9 @@ export class MeetingPage implements OnInit, OnDestroy {
         return chunks.slice(i).join(' ');
       }
       if (token !== this.speakToken) return '';
+      this.captions.set(chunks[i]);
       if (this.use3d() && this.avatar3d()?.ready) await this.avatar3d()!.speakWav(wav, chunks[i]);
+      else if (this.kind() === 'toon' && this.toon()) await this.toon()!.speakWav(wav, chunks[i]);
       else await this.playWav(wav);
       if (token !== this.speakToken) return '';
     }
@@ -289,11 +302,12 @@ export class MeetingPage implements OnInit, OnDestroy {
     this.audioDone?.();
     this.avatar()?.stopTalking();
     this.avatar3d()?.stop();
+    this.toon()?.stop();
   }
 
   protected on3dFailed(reason: string): void {
     this.fallback2d.set(true);
-    this.toast.show(`3D avatar nije mogao da se učita (${reason}). Prelazim na 2D avatar.`, 'error', 7000);
+    this.toast.show(`3D lik nije mogao da se učita (${reason}). Prikazujem jednostavniji.`, 'error', 7000);
   }
 
   private async startListening(auto: boolean): Promise<void> {

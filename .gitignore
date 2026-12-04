@@ -5,3 +5,6 @@
 .env
 .DS_Store
 npm-debug.log
+
+# source pictures from ChatGPT (prepared frames are in public/toon)
+img/

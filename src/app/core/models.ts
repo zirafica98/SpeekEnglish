@@ -59,7 +59,8 @@ export interface Settings {
   silence: number;
   captions: boolean;
   showTranscript: boolean;
-  avatarMode: '3d' | '2d';
+  /** 'toon' = cartoon pictures (default), '3d' = realistic 3D, '2d' = simple drawing */
+  avatarStyle: 'toon' | '3d' | '2d';
   voiceMode: 'browser' | 'groq';
   /** Training session length in minutes (0 = no limit) */
   coachDuration: number;

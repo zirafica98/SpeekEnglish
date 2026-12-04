@@ -97,9 +97,10 @@ import { KeySetupComponent } from '../../shared/key-setup.component';
         <details class="advanced">
           <summary><app-icon name="gear" [size]="20" /><span class="grow">Napredno</span><app-icon class="chev" name="down" [size]="20" /></summary>
           <div class="set-row"><label class="field">Izgled sagovornika
-            <select [ngModel]="s().avatarMode" (ngModelChange)="set('avatarMode', $event)">
+            <select [ngModel]="s().avatarStyle" (ngModelChange)="set('avatarStyle', $event)">
+              <option value="toon">Crtani lik (preporučeno)</option>
               <option value="3d">3D – realističan (sporije učitavanje)</option>
-              <option value="2d">2D – crtani lik (najbrži)</option>
+              <option value="2d">Jednostavan crtež (najbrži)</option>
             </select></label></div>
           <div class="set-row"><label class="field">Glas sagovornika
             <select [ngModel]="s().voiceMode" (ngModelChange)="set('voiceMode', $event)">
