@@ -1,9 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, WritableSignal, computed, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { AvatarComponent } from '../../avatar/avatar.component';
-import { Avatar3dComponent, estimateSpeechMs } from '../../avatar/avatar3d.component';
-import { AvatarToonComponent, TOON_PERSONAS } from '../../avatar/avatar-toon.component';
-import { AvatarState } from '../../avatar/avatar-renderer';
+import { AvatarState, AvatarToonComponent, estimateSpeechMs } from '../../avatar/avatar-toon.component';
 import { AiService } from '../../core/ai.service';
 import { ChatTurn, CoachStats, Correction, Hint, HistoryEntry, Persona, Topic } from '../../core/models';
 import { RecorderService } from '../../core/recorder.service';
@@ -40,7 +37,7 @@ const fmt = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:$
 
 @Component({
   selector: 'app-meeting',
-  imports: [AvatarComponent, Avatar3dComponent, AvatarToonComponent, IconComponent],
+  imports: [AvatarToonComponent, IconComponent],
   templateUrl: './meeting.html',
   host: { '(document:keydown)': 'onKey($event)', '(window:beforeunload)': 'onUnload($event)' },
 })
@@ -59,17 +56,7 @@ export class MeetingPage implements OnInit, OnDestroy {
   private toast = inject(ToastService);
   private router = inject(Router);
 
-  private avatar = viewChild(AvatarComponent);
-  private avatar3d = viewChild(Avatar3dComponent);
   private toon = viewChild(AvatarToonComponent);
-  /** Which avatar is shown: the user's choice; cartoon falls back to 3D for characters without pictures, 3D to 2D if WebGL fails. */
-  protected kind = computed<'toon' | '3d' | '2d'>(() => {
-    if (this.fallback2d()) return TOON_PERSONAS.has(this.p?.id ?? '') ? 'toon' : '2d';
-    const st = this.s().avatarStyle ?? 'toon';
-    return st === 'toon' && !TOON_PERSONAS.has(this.p?.id ?? '') ? '3d' : st;
-  });
-  protected use3d = computed(() => this.kind() === '3d');
-  private fallback2d = signal(false);
   private micBtn = viewChild<ElementRef<HTMLElement>>('micBtn');
   private chatPanel = viewChild<ElementRef<HTMLElement>>('chatPanel');
   private typeInput = viewChild<ElementRef<HTMLInputElement>>('typeInput');
@@ -118,8 +105,6 @@ export class MeetingPage implements OnInit, OnDestroy {
   private speaking = false;
   private speakToken = 0;
   private groqVoiceOff = false;
-  private audioEl?: HTMLAudioElement;
-  private audioDone?: () => void;
   private startedAt = Date.now();
   private ended = false;
   private busy = false;
@@ -239,14 +224,11 @@ export class MeetingPage implements OnInit, OnDestroy {
     const rate = rateFactor ?? this.s().rate;
     return this.voice.speak(text, {
       voice, rate,
-      onStart: () => { if (this.kind() === '2d') this.avatar()?.startTalking(); },
-      onWord: () => this.avatar()?.wordPulse(),
       onSentence: sentence => {
         if (voice === this.voiceObj) this.captions.set(sentence); // English: caption = the sentence being spoken
-        if (this.kind() === '3d') this.avatar3d()?.speakEstimated(sentence, estimateSpeechMs(sentence, rate));
-        else if (this.kind() === 'toon') this.toon()?.speakText(sentence, estimateSpeechMs(sentence, rate));
+        this.toon()?.speakText(sentence, estimateSpeechMs(sentence, rate));
       },
-      onEnd: () => { this.avatar()?.stopTalking(); this.avatar3d()?.stop(); this.toon()?.stop(); },
+      onEnd: () => this.toon()?.stop(),
     });
   }
 
@@ -271,26 +253,10 @@ export class MeetingPage implements OnInit, OnDestroy {
       }
       if (token !== this.speakToken) return '';
       this.captions.set(chunks[i]);
-      if (this.use3d() && this.avatar3d()?.ready) await this.avatar3d()!.speakWav(wav, chunks[i]);
-      else if (this.kind() === 'toon' && this.toon()) await this.toon()!.speakWav(wav, chunks[i]);
-      else await this.playWav(wav);
+      await this.toon()?.speakWav(wav, chunks[i]);
       if (token !== this.speakToken) return '';
     }
     return '';
-  }
-
-  /** 2D mode: play WAV and animate the cartoon mouth. */
-  private playWav(wav: ArrayBuffer): Promise<void> {
-    return new Promise(resolve => {
-      const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
-      const el = new Audio(url);
-      this.audioEl = el;
-      const done = () => { URL.revokeObjectURL(url); this.avatar()?.stopTalking(); if (this.audioDone === done) this.audioDone = undefined; resolve(); };
-      this.audioDone = done;
-      el.onended = done; el.onerror = done;
-      el.onplay = () => this.avatar()?.startTalking();
-      el.play().catch(done);
-    });
   }
 
   /** Stop any avatar speech (browser voice, AI voice, lip-sync). */
@@ -298,16 +264,7 @@ export class MeetingPage implements OnInit, OnDestroy {
     this.speakToken++;
     this.speaking = false;
     this.voice.cancel();
-    this.audioEl?.pause();
-    this.audioDone?.();
-    this.avatar()?.stopTalking();
-    this.avatar3d()?.stop();
     this.toon()?.stop();
-  }
-
-  protected on3dFailed(reason: string): void {
-    this.fallback2d.set(true);
-    this.toast.show(`3D lik nije mogao da se učita (${reason}). Prikazujem jednostavniji.`, 'error', 7000);
   }
 
   private async startListening(auto: boolean): Promise<void> {

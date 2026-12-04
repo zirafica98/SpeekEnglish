@@ -6,7 +6,7 @@ import { supabase } from './supabase';
 const DEFAULTS: Settings = {
   name: '', level: 'B1', duration: 10, rate: 0.9, lang: 'sr',
   handsFree: true, silence: 2, captions: true, showTranscript: true, liveCorr: true,
-  avatarStyle: 'toon', voiceMode: 'browser', coachDuration: 30, srVoice: '', theme: 'auto',
+  voiceMode: 'browser', coachDuration: 30, srVoice: '', theme: 'auto',
 };
 
 function read<T>(key: string, def: T): T {

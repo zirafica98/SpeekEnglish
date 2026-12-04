@@ -1,35 +1,46 @@
 import { Component, OnDestroy, computed, effect, input, signal } from '@angular/core';
 import { Persona } from '../core/models';
-import { AvatarState } from './avatar-renderer';
+/** What the avatar is doing (drives small head movements). */
+export type AvatarState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
 /** Mouth shapes we have a picture for (+ 'blink' for the eyes). */
 type Frame = 'base' | 'small' | 'wide' | 'round' | 'teeth' | 'blink';
 const FRAMES: Frame[] = ['base', 'small', 'wide', 'round', 'teeth', 'blink'];
 
-/** Characters that have cartoon pictures in /public/toon/<id>/. */
-export const TOON_PERSONAS = new Set(['emma', 'james', 'sofia', 'michael']);
 
-/** Letter → mouth shape (rough English visemes). */
-function viseme(ch: string): Frame {
-  if ('a'.includes(ch)) return 'wide';
-  if ('eiy'.includes(ch)) return 'teeth';
-  if ('ouwq'.includes(ch)) return 'round';
-  if ('mbp'.includes(ch)) return 'base';
-  if (/[a-z]/.test(ch)) return 'small';
-  return 'base'; // space / punctuation → lips close briefly
+/** Mouth shape for a syllable, from its vowels. Kept calm: mostly half-open, wide/round only for clear vowels. */
+function syllableShape(syl: string): Frame {
+  if (/ee|ea|ie/.test(syl)) return 'teeth';
+  if (/oo|ou|ow|o|u|w/.test(syl) && !/a/.test(syl)) return 'round';
+  if (/a/.test(syl) && syl.length > 1) return 'wide';
+  return 'small';
 }
 
-/** Mouth shapes for a text, one per letter group, with relative weights (vowels last longer). */
+/**
+ * Text → mouth timeline: one mouth shape per syllable, closed mouth at commas / full stops. Weights are relative durations.
+ */
 function timeline(text: string): { f: Frame; w: number }[] {
   const out: { f: Frame; w: number }[] = [];
-  for (const raw of text.toLowerCase()) {
-    const f = viseme(raw);
-    const w = /[aeiouy]/.test(raw) ? 1.4 : /[a-z]/.test(raw) ? 0.8 : /[,.;:!?]/.test(raw) ? 2.2 : 0.6;
-    const last = out[out.length - 1];
-    if (last && last.f === f) last.w += w * 0.6; else out.push({ f, w });
+  for (const token of text.toLowerCase().match(/[a-z']+|[,.;:!?]/g) ?? []) {
+    if (/[,.;:!?]/.test(token)) { out.push({ f: 'base', w: token === ',' ? 1.2 : 2 }); continue; }
+    const syllables = token.match(/[^aeiouy]*[aeiouy]+(?:[^aeiouy]*$)?/g) ?? [token];
+    for (const syl of syllables) {
+      const f = syllableShape(syl);
+      const last = out[out.length - 1];
+      // same shape twice in a row → alternate with half-open, so the mouth still visibly moves
+      out.push({ f: last?.f === f ? (f === 'small' ? 'base' : 'small') : f, w: 1 });
+    }
   }
   return out;
 }
+
+/** Rough speaking time for a text (browser voices don't report their real length). */
+export function estimateSpeechMs(text: string, rate: number): number {
+  return (text.length / (14.5 * rate)) * 1000 + 150;
+}
+
+/** Never change the mouth faster than this (ms) – faster looks like flickering. */
+const MIN_FRAME_MS = 140;
 
 /**
  * Cartoon avatar (pictures made with ChatGPT): swaps mouth pictures in sync with speech,
@@ -79,8 +90,8 @@ export class AvatarToonComponent implements OnDestroy {
     const start = performance.now();
     this.talking.set(true);
     const tick = () => {
-      const t = ((performance.now() - start) / ms) * total;
-      if (t >= total) { this.setMouth('base'); this.talking.set(false); return; }
+      let t = ((performance.now() - start) / ms) * total;
+      if (t >= total) t = total * 0.85 + (t % (total * 0.15)); // voice slower than estimated: keep talking softly until stop()
       let acc = 0, f: Frame = 'base';
       for (const x of tl) { acc += x.w; if (acc >= t) { f = x.f; break; } }
       this.setMouth(f);
@@ -89,11 +100,6 @@ export class AvatarToonComponent implements OnDestroy {
     this.raf = requestAnimationFrame(tick);
   }
 
-  /** Browser voice without timing info: keep the mouth moving until stop(). */
-  startTalking(): void {
-    if (this.talking()) return;
-    this.speakText('hello there how are you doing today '.repeat(40), 60000);
-  }
 
   /** Play a WAV (AI voice) and move the mouth with its loudness + the text's mouth shapes. */
   async speakWav(wav: ArrayBuffer, text: string): Promise<void> {
@@ -113,7 +119,7 @@ export class AvatarToonComponent implements OnDestroy {
     const data = new Float32Array(analyser.fftSize);
     this.talking.set(true);
     return new Promise(resolve => {
-      const done = () => { cancelAnimationFrame(this.raf); this.setMouth('base'); this.talking.set(false); ctx.close().catch(() => undefined); if (this.audio?.src === src) this.audio = undefined; resolve(); };
+      const done = () => { cancelAnimationFrame(this.raf); this.setMouth('base', true); this.talking.set(false); ctx.close().catch(() => undefined); if (this.audio?.src === src) this.audio = undefined; resolve(); };
       src.onended = done;
       const start = ctx.currentTime;
       const tick = () => {
@@ -126,7 +132,7 @@ export class AvatarToonComponent implements OnDestroy {
           let acc = 0; f = 'small';
           for (const x of tl) { acc += x.w; if (acc >= t) { f = x.f; break; } }
           if (f === 'base') f = 'small';
-          if (rms < 0.05 && f === 'wide') f = 'small';
+          if (rms < 0.06 && (f === 'wide' || f === 'teeth')) f = 'small';
         }
         this.setMouth(f);
         this.raf = requestAnimationFrame(tick);
@@ -139,14 +145,18 @@ export class AvatarToonComponent implements OnDestroy {
   stop(): void {
     cancelAnimationFrame(this.raf);
     if (this.audio) { try { this.audio.src.stop(); } catch { /* already stopped */ } }
-    this.setMouth('base');
+    this.setMouth('base', true);
     this.talking.set(false);
   }
 
-  stopTalking(): void { this.stop(); }
-  wordPulse(): void { /* timing comes from speakText */ }
 
-  private setMouth(f: Frame): void {
+  private lastChange = 0;
+
+  private setMouth(f: Frame, force = false): void {
+    if (f === this.mouth) return;
+    const now = performance.now();
+    if (!force && now - this.lastChange < MIN_FRAME_MS) return;
+    this.lastChange = now;
     this.mouth = f;
     if (!this.blinking) this.frame.set(f);
   }

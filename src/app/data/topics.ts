@@ -5,51 +5,21 @@ export const PERSONAS: Record<string, Persona> = {
   emma: {
     id: 'emma', name: 'Emma Clarke', role: 'Team Manager', gender: 'female',
     personality: 'warm, organised and encouraging; likes clear plans',
-    look: { skin: '#f2c9a5', hair: '#7a4a2a', hairStyle: 'long', shirt: '#3b6fd8', eyes: '#3d6b8f', lips: '#c96f6f' },
-    model3d: {
-      url: '/avatars/avaturn.glb', body: 'F', mood: 'happy',
-      retarget: {
-        Hips: { y: 0.03 }, Spine: { y: 0.02 }, Spine1: { y: 0.02, z: 0.01 },
-        Spine2: { y: 0.02, z: 0.01 }, Neck: { z: 0.02, y: 0.01 }, Head: { z: 0.02 },
-        LeftShoulder: { rx: -0.5 }, RightShoulder: { rx: -0.5 }, scaleToHipsLevel: 1.0,
-      },
-      baseline: { headRotateX: -0.05, eyeBlinkLeft: 0.15, eyeBlinkRight: 0.15 },
-    },
     aiVoice: 'hannah',
   },
   james: {
     id: 'james', name: 'James Miller', role: 'Colleague, Project Coordinator', gender: 'male',
     personality: 'relaxed, friendly and a bit funny; likes sport and coffee',
-    look: { skin: '#e8b48f', hair: '#2b2b2b', hairStyle: 'short', shirt: '#2e9c74', eyes: '#4a3424', lips: '#b5675f', beard: true },
-    model3d: {
-      url: '/avatars/avatarsdk.glb', body: 'M', mood: 'happy',
-      retarget: {
-        Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 },
-        LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 },
-      },
-      baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 },
-    },
     aiVoice: 'troy',
   },
   sofia: {
     id: 'sofia', name: 'Sofia Martinez', role: 'Client, Operations Lead', gender: 'female',
     personality: 'polite but direct; cares about deadlines and quality',
-    look: { skin: '#c98e66', hair: '#1f1612', hairStyle: 'bun', shirt: '#b0447a', eyes: '#3a2618', lips: '#a8504f' },
-    model3d: { url: '/avatars/brunette.glb', body: 'F', mood: 'neutral', camera: { cameraY: 0.15, cameraDistance: 0.1 } },
     aiVoice: 'diana',
   },
   michael: {
     id: 'michael', name: 'Michael Brown', role: 'HR Manager', gender: 'male',
     personality: 'calm, professional and patient; asks follow-up questions',
-    look: { skin: '#8d5a3b', hair: '#151515', hairStyle: 'short', shirt: '#5a4fcf', eyes: '#2a1a10', lips: '#7d4436', glasses: true },
-    model3d: {
-      url: '/avatars/avatarsdk.glb', body: 'M', mood: 'neutral',
-      retarget: {
-        Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 },
-        LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 },
-      },
-      baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 },
-    },
     aiVoice: 'daniel',
   },
 };

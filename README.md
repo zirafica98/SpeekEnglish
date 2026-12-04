@@ -9,7 +9,7 @@ Sve je **besplatno**: AI je Groq (besplatan nalog), glas avatara je ugrađen u p
 - **🎯 Trening sa ispravljanjem**: avatar te zaustavi na svaku grešku, objasni je na srpskom i traži da rečenicu ponoviš tačno (detalji ispod)
 - **Freestyle**: upišeš bilo koju temu ili ostaviš prazno za slobodan razgovor, i izabereš sagovornika
 - **Sastanak dana**: tema se menja svaki dan, a brojač 🔥 prati koliko dana zaredom vežbaš
-- **3D realističan avatar** (TalkingHead + three.js) sa pokretima usana, treptanjem, pogledom i pokretima glave; **2D crtani avatar** kao brža alternativa (i automatska rezerva ako 3D ne može da se učita)
+- **Crtani likovi** (napravljeni u ChatGPT-ju) koji pomeraju usta dok govore, trepću i blago dišu
 - **Dva glasa**: glas pregledača (bez limita) ili **Groq AI glas** (prirodniji, sa tačnim pokretima usana)
 - **Govor u realnom vremenu**: pričaš u mikrofon (Groq Whisper), a avatar ti odgovara glasom
 - **Hands-free režim**: mikrofon se sam uključi kad avatar završi i sam pošalje kad ućutiš
@@ -121,12 +121,6 @@ src/app/data/topics.ts         – likovi i teme
 
 Novu temu dodaješ tako što dopišeš objekat u `TOPICS` u `src/app/data/topics.ts`.
 
-## 3D modeli i licence
+## Likovi
 
-3D modeli u `public/avatars/` potiču iz primera biblioteke [TalkingHead](https://github.com/met4citizen/TalkingHead) (MIT) i služe **samo za nekomercijalnu upotrebu**:
-
-- `brunette.glb` (Sofia), napravljen na Ready Player Me, licenca [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
-- `avaturn.glb` (Emma), napravljen na [Avaturn](https://avaturn.me), za nekomercijalnu upotrebu
-- `avatarsdk.glb` (James i Michael), napravljen na [AvatarSDK](https://avatarsdk.com), za nekomercijalnu upotrebu
-
-Model zamenjuješ tako što ubaciš svoj `.glb` (sa ARKit i Oculus viseme blendshape-ovima) u `public/avatars/` i promeniš `model3d.url` za lika u `src/app/data/topics.ts`.
+Likovi su crtane slike napravljene u ChatGPT-ju (prompt je u `docs/avatar-prompt.md`). U `public/toon/<lik>/` svaki lik ima 6 slika (`base`, `small`, `wide`, `round`, `teeth`, `blink`). Aplikacija ih smenjuje dok lik govori i trepće (`src/app/avatar/avatar-toon.component.ts`).

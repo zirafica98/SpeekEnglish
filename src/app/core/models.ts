@@ -4,36 +4,12 @@ export const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 export const LEVEL_NAMES: Record<Level, string> = { A1: 'A1 – početni', A2: 'A2 – osnovni', B1: 'B1 – srednji', B2: 'B2 – viši srednji', C1: 'C1 – napredni' };
 export type ExplainLang = 'sr' | 'en';
 
-export interface PersonaLook {
-  skin: string;
-  hair: string;
-  hairStyle: 'long' | 'short' | 'bun';
-  shirt: string;
-  eyes: string;
-  lips: string;
-  beard?: boolean;
-  glasses?: boolean;
-}
-
-export interface Persona3D {
-  url: string;
-  body: 'M' | 'F';
-  mood?: string;
-  baseline?: Record<string, number>;
-  retarget?: Record<string, unknown>;
-  /** Per-model camera tweak (TalkingHead setView options) */
-  camera?: { cameraY?: number; cameraDistance?: number };
-}
-
 export interface Persona {
   id: string;
   name: string;
   role: string;
   gender: Gender;
   personality: string;
-  look: PersonaLook;
-  /** 3D model used by the realistic avatar */
-  model3d: Persona3D;
   /** Groq Orpheus voice id */
   aiVoice: string;
 }
@@ -59,8 +35,6 @@ export interface Settings {
   silence: number;
   captions: boolean;
   showTranscript: boolean;
-  /** 'toon' = cartoon pictures (default), '3d' = realistic 3D, '2d' = simple drawing */
-  avatarStyle: 'toon' | '3d' | '2d';
   voiceMode: 'browser' | 'groq';
   /** Training session length in minutes (0 = no limit) */
   coachDuration: number;
