@@ -1,7 +1,7 @@
-import { Component, OnDestroy, effect, input, signal } from '@angular/core';
+import { Component, OnDestroy, input, signal } from '@angular/core';
 import { Persona } from '../core/models';
 
-/** What the avatar is doing (drives small head movements). */
+/** What the conversation partner is doing (kept for the meeting page; the picture itself never moves). */
 export type AvatarState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
 /** Rough speaking time for a text (browser voices don't report their real length). */
@@ -10,18 +10,18 @@ export function estimateSpeechMs(text: string, rate: number): number {
 }
 
 /**
- * Cartoon avatar (picture made with ChatGPT). Kept calm on purpose: no mouth swapping.
- * It blinks and breathes; while speaking it nods gently and a soft ring pulses around it.
+ * Conversation partner shown like a call app (Teams, Meet): a still round profile picture.
+ * Nothing moves; while they speak, a coloured ring is shown around the picture.
  */
 @Component({
   selector: 'app-avatar-toon',
   template: `
-    <div class="toon" [class.talking]="talking()" [attr.data-state]="state()">
-      <div class="toon-glow" aria-hidden="true"></div>
-      <img [src]="'/toon/' + persona().id + '/base.webp'" alt="" draggable="false" (load)="loaded.set(true)" />
-      <img class="toon-blink" [class.on]="blink()" [src]="'/toon/' + persona().id + '/blink.webp'" alt="" draggable="false" />
+    <div class="call-tile">
+      <div class="call-photo" [class.talking]="talking()">
+        <img [src]="'/toon/' + persona().id + '/photo.webp'" alt="" draggable="false" />
+      </div>
+      <div class="call-name">{{ persona().name }}</div>
     </div>
-    @if (!loaded()) { <div class="th-loading"><div class="spinner"></div></div> }
   `,
   host: { class: 'toon-wrap', '[attr.aria-label]': 'persona().name', role: 'img' },
 })
@@ -30,19 +30,10 @@ export class AvatarToonComponent implements OnDestroy {
   readonly state = input<AvatarState>('idle');
 
   protected talking = signal(false);
-  protected blink = signal(false);
-  protected loaded = signal(false);
 
-  private blinkTimer?: ReturnType<typeof setTimeout>;
   private talkTimer?: ReturnType<typeof setTimeout>;
   private audio?: HTMLAudioElement;
   private audioDone?: () => void;
-  private destroyed = false;
-
-  constructor() {
-    this.scheduleBlink();
-    effect(() => { this.persona(); this.loaded.set(false); });
-  }
 
   /** Browser voice: show "speaking" for about this long (stop() ends it earlier). */
   speakText(_text: string, ms: number): void {
@@ -83,18 +74,7 @@ export class AvatarToonComponent implements OnDestroy {
     this.talking.set(false);
   }
 
-  private scheduleBlink(): void {
-    this.blinkTimer = setTimeout(() => {
-      if (this.destroyed) return;
-      this.blink.set(true);
-      setTimeout(() => this.blink.set(false), 150);
-      this.scheduleBlink();
-    }, 2500 + Math.random() * 3500);
-  }
-
   ngOnDestroy(): void {
-    this.destroyed = true;
-    clearTimeout(this.blinkTimer);
     this.stop();
   }
 }

@@ -9,7 +9,7 @@ Sve je **besplatno**: AI je Groq (besplatan nalog), glas avatara je ugrađen u p
 - **🎯 Trening sa ispravljanjem**: avatar te zaustavi na svaku grešku, objasni je na srpskom i traži da rečenicu ponoviš tačno (detalji ispod)
 - **Freestyle**: upišeš bilo koju temu ili ostaviš prazno za slobodan razgovor, i izabereš sagovornika
 - **Sastanak dana**: tema se menja svaki dan, a brojač 🔥 prati koliko dana zaredom vežbaš
-- **Crtani likovi** (napravljeni u ChatGPT-ju) koji trepću, dišu i blago klimaju glavom dok govore
+- **Sagovornici kao u Teams-u**: mirna okrugla slika lika (napravljena u ChatGPT-ju), a obojeni krug oko nje pokazuje kad govori
 - **Dva glasa**: glas pregledača (bez limita) ili **Groq AI glas** (prirodniji, sa tačnim pokretima usana)
 - **Govor u realnom vremenu**: pričaš u mikrofon (Groq Whisper), a avatar ti odgovara glasom
 - **Hands-free režim**: mikrofon se sam uključi kad avatar završi i sam pošalje kad ućutiš
@@ -123,4 +123,4 @@ Novu temu dodaješ tako što dopišeš objekat u `TOPICS` u `src/app/data/topics
 
 ## Likovi
 
-Likovi su crtane slike napravljene u ChatGPT-ju (prompt je u `docs/avatar-prompt.md`). U `public/toon/<lik>/` svaki lik ima sliku `base` i `blink` (zatvorene oči). Lik trepće, diše i blago klima glavom dok govori (`src/app/avatar/avatar-toon.component.ts`).
+Likovi su slike napravljene u ChatGPT-ju (prompt je u `docs/avatar-prompt.md`). Prikazuju se kao mirna okrugla profilna slika, kao u Teams-u: `public/toon/<lik>/photo.webp`. Dok lik govori, oko slike se pojavi obojeni krug (`src/app/avatar/avatar-toon.component.ts`).
